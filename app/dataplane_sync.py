@@ -35,6 +35,7 @@ belongs on an internal port: the data plane refuses ``/internal/`` from clients.
 from __future__ import annotations
 
 import asyncio
+import weakref
 import fnmatch
 import functools
 import hashlib
@@ -69,7 +70,17 @@ router = APIRouter(prefix="/internal/dataplane", include_in_schema=False)
 # One snapshot per process at most this often, however many data planes poll.
 CACHE_SECONDS = 0.25
 _cache: Optional[tuple] = None
-_lock = asyncio.Lock()
+# One lock per event loop: a lock made at import binds to the first loop that uses it,
+# and any other loop (a second test client, say) would then fail on it.
+_locks: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+
+
+def _lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _locks.get(loop)
+    if lock is None:
+        lock = _locks[loop] = asyncio.Lock()
+    return lock
 
 
 def _epoch(value: Optional[datetime]) -> Optional[int]:
@@ -1323,7 +1334,7 @@ async def tenant_usage(db: AsyncSession, tenant_ids) -> Dict[str, Any]:
 
 async def current_snapshot(db: AsyncSession) -> Dict[str, Any]:
     global _cache
-    async with _lock:
+    async with _lock():
         now = time.monotonic()
         if _cache is not None and now - _cache[0] < CACHE_SECONDS:
             return _cache[1]

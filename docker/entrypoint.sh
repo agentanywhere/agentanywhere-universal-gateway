@@ -43,7 +43,7 @@ case "${TRUSTED_PROXIES:-}" in
   *) export TRUSTED_PROXIES="127.0.0.1,${TRUSTED_PROXIES}" ;;
 esac
 
-uvicorn app.main:app --host 127.0.0.1 --port "$CONTROL_PORT" &
+uvicorn app.main:app --host 127.0.0.1 --port "$CONTROL_PORT" --no-access-log &
 control=$!
 
 args=(--listen "0.0.0.0:$PORT" --backend "$HTTP_BACKEND_URL"

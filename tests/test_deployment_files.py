@@ -53,12 +53,25 @@ def test_gateway_database_is_on_a_named_volume(compose):
 
 def test_dockerfile_creates_data_dir_for_non_root_user():
     text = (REPO / "Dockerfile").read_text()
-    final_stage = text.split("FROM python:3.11-slim\n", 1)[1]
+    final_stage = text.rsplit("\nFROM ", 1)[1]
     mkdir = final_stage.index("mkdir -p /app/data")
     assert "chown gateway:gateway /app/data" in final_stage
     # Created (as root) before the switch to the non-root user.
     assert mkdir < final_stage.index("USER gateway")
     assert "WORKDIR /app" in final_stage
+
+
+def test_the_image_runs_the_data_plane_in_front_through_the_entrypoint():
+    text = (REPO / "Dockerfile").read_text()
+    final_stage = text.rsplit("\nFROM ", 1)[1]
+    assert "COPY --from=dataplane /build/target/release/dataplane /usr/local/bin/dataplane" in final_stage
+    assert 'ENTRYPOINT ["/usr/local/bin/gateway-entrypoint"]' in final_stage
+    # Both stages on one Debian release, so the glibc binary runs in the runtime image.
+    assert "FROM rust:1-slim-trixie AS dataplane" in text and final_stage.startswith("python:3.11-slim-trixie")
+    entry = (REPO / "docker" / "entrypoint.sh").read_text()
+    for needed in ("DATAPLANE_ENABLED", "HTTP_BACKEND_URL", "DATAPLANE_TOKEN", "TRUSTED_PROXIES", "wait -n"):
+        assert needed in entry, needed
+    assert "dataplane/target" in (REPO / ".dockerignore").read_text().splitlines()
 
 
 def test_env_example_does_not_override_the_compose_database_path():
