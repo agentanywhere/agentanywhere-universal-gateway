@@ -13,6 +13,7 @@ the same machines, under the same rules, so that the comparison can be rerun by 
 | `python-tuned` | the same, with request-log writes and anomaly scoring off and validated keys cached for 5 s |
 | `rust` | the Rust data plane in front of the Python gateway, both on the pinned cores |
 | `rust-split` | the Rust data plane on the pinned cores, the Python control plane on the next core |
+| `image` | the Docker image as shipped (`IMAGE`, default `gw-local:0.10-dev`), the whole container pinned to the cores with `--cpuset-cpus`, default settings |
 | `agentgateway` | [agentgateway](https://agentgateway.dev/) standalone, with a strict static API key |
 | `litellm` | the [LiteLLM](https://docs.litellm.ai/) proxy, with a pass-through endpoint and its master key |
 

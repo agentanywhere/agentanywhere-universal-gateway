@@ -3,7 +3,7 @@
 # benchmark backend, pinned to the cores in CORES (default 0-1), with a static API key
 # required on every request. Writes the key the load generator must send to ~/run/key.
 #
-#   TARGET=nginx|python|python-nodb|rust|agentgateway|litellm  BACKEND_URL=http://10.60.1.5:8003  bash target_up.sh
+#   TARGET=nginx|python|python-nodb|python-tuned|rust|rust-split|image|agentgateway|litellm  BACKEND_URL=http://10.60.1.5:8003  bash target_up.sh
 #
 # Expects the repository in ~/gw with its virtualenv (and dataplane/target/release/dataplane
 # for rust), and ~/gw/run/secrets.env with ADMIN_TOKEN and SECRET_KEY.
@@ -14,6 +14,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 RUN=$HOME/run; mkdir -p "$RUN"; chmod 700 "$RUN"
 
 stop_all() {
+  sudo docker rm -f gw-bench >/dev/null 2>&1 || true
   pkill -f 'uvicorn app.main' 2>/dev/null || true
   pkill -f 'multiprocessing' 2>/dev/null || true
   pkill -f 'release/dataplane' 2>/dev/null || true
@@ -82,6 +83,25 @@ case $TARGET in
       curl -s -o /dev/null -H "X-API-Key: $(cat "$RUN/key")" http://127.0.0.1:8000/api/bench
       curl -s http://127.0.0.1:9101/metrics | grep -q '^dataplane_snapshot_fresh 1' && break; sleep 1
     done
+    ;;
+  image)         # the Docker image as shipped: data plane in front, Python control plane, all on CORES
+    set -a; . "$HOME/gw/run/secrets.env"; set +a
+    sudo docker rm -f gw-bench >/dev/null 2>&1 || true
+    sudo docker run -d --name gw-bench --network host --cpuset-cpus "$CORES" \
+      -e ADMIN_TOKEN="$ADMIN_TOKEN" -e SECRET_KEY="$SECRET_KEY" -e REDIS_ENABLED=false \
+      -e HTTP_BACKEND_URL="$BACKEND_URL" -e LOG_LEVEL=WARNING -e STARTUP_BANNER=false \
+      -e DATABASE_URL=sqlite+aiosqlite:////app/data/gateway.db "${IMAGE:-gw-local:0.10-dev}" >/dev/null
+    wait_up "http://127.0.0.1:8000/health"
+    for _ in $(seq 1 60); do
+      if curl -sf -X POST "http://127.0.0.1:8000/admin/api-keys" -H "Authorization: Bearer $ADMIN_TOKEN" \
+          -H 'Content-Type: application/json' \
+          -d '{"name":"bench","rate_limit_per_minute":1000000000,"rate_limit_per_hour":1000000000}' \
+          | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])' > "$RUN/key.tmp" 2>/dev/null && [ -s "$RUN/key.tmp" ]; then
+        mv "$RUN/key.tmp" "$RUN/key"; chmod 600 "$RUN/key"; break
+      fi
+      sleep 1
+    done
+    sleep 2   # one snapshot sync, so the data plane knows the key
     ;;
   agentgateway)
     KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"

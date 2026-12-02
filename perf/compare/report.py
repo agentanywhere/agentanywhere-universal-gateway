@@ -16,6 +16,7 @@ NAMES = {
     "python-tuned": "AgentAnywhere, Python gateway tuned (log off, AI scoring off, key cache)",
     "rust": "AgentAnywhere, Rust data plane in front of the Python gateway",
     "rust-split": "AgentAnywhere, Rust data plane (Python control plane on another core)",
+    "image": "AgentAnywhere Docker image as shipped (data plane and control plane share the cores)",
     "agentgateway": "agentgateway 1.7.0",
     "litellm": "LiteLLM 1.111.0 (pass-through endpoint, master key)",
 }
