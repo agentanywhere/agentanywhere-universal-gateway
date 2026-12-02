@@ -121,6 +121,7 @@ column. These behaviours changed and may need action:
 | Docker Compose keeps SQLite at `/app/data/gateway.db` on the `gateway_data` volume, and ignores `*_BACKEND_URL` from `.env` in favour of `DOCKER_*_BACKEND_URL`. | See the next section, and [Deploy with Docker Compose](deploy-with-docker-compose.md). |
 | GraphQL requests are passed to the backend as they came (method, headers, query string, body) and its answer comes back whole. Before, the gateway sent only `query`, `variables` and `operationName`, without the caller's headers, refused a body without `query` with a 400, and turned every backend error into a 502. | Check that the GraphQL server expects the caller's headers (`X-API-Key`, `Authorization` and cookies now reach it), and that clients handle the server's own error statuses. |
 | The `postgres` and `grafana` services refuse to start without `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD`. | Set them in `.env`. |
+| From 0.10, the Docker image runs the Rust data plane on port 8000 in front of the Python gateway (on `127.0.0.1:8001` inside the container) whenever `HTTP_BACKEND_URL` is set. Callers see the same answers; gRPC now works through the image. The image's `CMD` became an `ENTRYPOINT`. | If you override the container's command, start `/usr/local/bin/gateway-entrypoint` or run `uvicorn` yourself. For the old single-process image, set `DATAPLANE_ENABLED=false`. Give the container at least two CPUs under load. |
 
 ## Moving the Compose database to the volume
 

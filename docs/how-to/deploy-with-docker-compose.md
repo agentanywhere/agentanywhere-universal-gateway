@@ -227,7 +227,11 @@ Pin a version (`0.9.1`, or `0.9` for its fixes) rather than `latest`. To run
 code that is not released yet, build the image yourself with
 `docker build -t agentanywhere-universal-gateway .` and use that name instead.
 
-It runs one `uvicorn` process as user `gateway` (uid 1000), listens on 8000,
+It runs the Rust data plane on port 8000 in front of one `uvicorn` process
+(the Python gateway, on `127.0.0.1:8001` inside the container), as user
+`gateway` (uid 1000), when `HTTP_BACKEND_URL` is set; otherwise, or with
+`DATAPLANE_ENABLED=false`, the Python gateway alone on 8000 (see
+[Run the Rust data plane](run-the-data-plane.md#settings-for-the-image)). It listens on 8000,
 has a `HEALTHCHECK` on `/health`, and creates `/app/data` owned by that user
 for a mounted volume. Without a `DATABASE_URL`, the database is `./gateway.db`
 inside the container and is lost with it. `docker-compose.yml` also sets CPU

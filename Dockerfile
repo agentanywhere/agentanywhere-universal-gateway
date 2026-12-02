@@ -1,5 +1,13 @@
 # Multi-stage build for production-ready Docker image
-FROM python:3.11-slim as builder
+
+# The Rust data plane (dataplane/). Built against glibc on the same Debian release as the
+# runtime image below, so the binary runs there and keeps glibc's allocator.
+FROM rust:1-slim-trixie AS dataplane
+WORKDIR /build
+COPY dataplane/ .
+RUN cargo build --release --locked && strip target/release/dataplane
+
+FROM python:3.11-slim-trixie AS builder
 
 WORKDIR /app
 
@@ -14,7 +22,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # Production stage
-FROM python:3.11-slim
+FROM python:3.11-slim-trixie
 
 WORKDIR /app
 
@@ -33,6 +41,11 @@ RUN useradd -m -u 1000 gateway && \
 
 # Copy installed packages from builder
 COPY --from=builder /root/.local /home/gateway/.local
+
+# The data plane, and the entrypoint that starts it in front of the Python gateway.
+COPY --from=dataplane /build/target/release/dataplane /usr/local/bin/dataplane
+COPY docker/entrypoint.sh /usr/local/bin/gateway-entrypoint
+RUN chmod 755 /usr/local/bin/gateway-entrypoint /usr/local/bin/dataplane
 
 # Copy application code
 COPY --chown=gateway:gateway . .
@@ -62,10 +75,12 @@ EXPOSE 8000
 
 # Health check. GET, not wget --spider: --spider sends HEAD, and /health is
 # GET-only. 127.0.0.1, not localhost: localhost resolves to ::1 in the image,
-# and uvicorn listens on IPv4 only.
+# and the gateway listens on IPv4 only. Port 8000 is the data plane (or the
+# Python gateway with DATAPLANE_ENABLED=false); both answer /health.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 -O /dev/null http://127.0.0.1:8000/health || exit 1
 
-# Run application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the data plane on 8000 with the Python gateway behind it as the control plane
+# (see docker/entrypoint.sh); DATAPLANE_ENABLED=false runs the Python gateway alone.
+ENTRYPOINT ["/usr/local/bin/gateway-entrypoint"]
 

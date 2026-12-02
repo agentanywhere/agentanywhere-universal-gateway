@@ -37,3 +37,6 @@ htmlcov/
 *.db-wal
 *.db-shm
 data/
+
+# Rust build output (the image builds the data plane itself)
+dataplane/target

@@ -45,14 +45,16 @@ handler answers instead, and it is not a relay.
 ### gRPC needs the Rust data plane
 
 The Python gateway has no HTTP/2 listener, so gRPC clients cannot connect to it.
-The experimental [Rust data plane](how-to/run-the-data-plane.md) accepts gRPC
-calls and relays them to `GRPC_BACKEND_URL` with an API key. The
+The [Rust data plane](how-to/run-the-data-plane.md), which the Docker image runs
+by default, accepts gRPC calls and relays them to `GRPC_BACKEND_URL` with an API
+key. A Python install without Docker, or the image with `DATAPLANE_ENABLED=false`,
+has no gRPC. The
 JSON-to-gRPC bridge under `/grpc` in the Python gateway only knows the sample
 `Greeter` service, and without the gRPC reflection package (not in
 `requirements.txt`) it answers HTTP 200 with `"status": "unsupported"`.
 
-**Workaround.** Run the data plane in front of the gateway, or call the gRPC
-service directly.
+**Workaround.** Use the Docker image, or run the data plane in front of a Python
+install, or call the gRPC service directly.
 
 ### The MQTT client connects once, at start-up
 

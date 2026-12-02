@@ -297,8 +297,9 @@ route. It is built to be put in front of agent and tool services.
 
 MCP (HTTP transport), A2A (HTTP and Server-Sent Events), AG-UI, ACP,
 HTTP/REST, GraphQL, MQTT and WebSocket (relayed to a `ws://` or `wss://`
-backend). gRPC is carried by the optional Rust data plane only; the Python
-gateway on its own cannot accept gRPC clients. Details and the tests behind
+backend), and gRPC, which the Rust data plane carries (the Docker image and
+Compose run it by default; the Python gateway on its own cannot accept gRPC
+clients). Details and the tests behind
 each row are in the [protocol support matrix](docs/explanation/protocol-support.md).
 
 ### Does it support the Model Context Protocol (MCP)?
@@ -315,10 +316,11 @@ the default database; the Compose file can start PostgreSQL instead.
 
 ### Do I need Rust?
 
-No. The quick start, the Python install and the Docker image run the Python
-gateway alone. The Rust data plane in `dataplane/` is optional and
-experimental; you need the Rust toolchain only to build it. See
-[Run the Rust data plane](docs/how-to/run-the-data-plane.md).
+No. The Docker image and the Compose quick start already contain the Rust data
+plane and run it in front of the Python gateway (`DATAPLANE_ENABLED=false`
+runs the Python gateway alone). The Python install without Docker runs the
+Python gateway alone; you need the Rust toolchain only to build the data plane
+yourself. See [Run the Rust data plane](docs/how-to/run-the-data-plane.md).
 
 ### Is it ready for production?
 
