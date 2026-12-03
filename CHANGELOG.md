@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gateway alone, as before. `DATAPLANE_WORKERS`, `DATAPLANE_METRICS_LISTEN`
   and `DATAPLANE_CONTROL_PORT` tune it.
 
+### Changed
+
+- The Python control plane applies the data plane's reports in one step per
+  latency bucket instead of once per request served, so their cost no longer
+  grows with traffic and Python keeps up with a busy data plane on fewer
+  CPUs. Metrics, SLOs and the agent board get the same counts as before.
+  `record_request` in `app.observability` takes a `count`, and so do
+  `SLO.record`, `SLOTracker.record` and `record_global`.
+
 ## [0.9.1] - 2026-11-25
 
 ### Added

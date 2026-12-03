@@ -67,3 +67,16 @@ def test_health_endpoint_returns_board(client):
 def test_stream_rejects_bad_token(client):
     # Stream auth is via query param; a short/invalid token must be rejected.
     assert client.get("/admin/agents/stream?token=nope").status_code == 401
+
+
+def test_record_request_with_a_count_adds_that_many_events():
+    from app.agent_monitor import AgentMonitor, _MAX_EVENTS
+
+    m = AgentMonitor()
+    m.record_request("bot", 200, 12.0, count=5)
+    m.record_request("bot", 502, 30.0, count=5)
+    m.record_request("bot", 200, 1.0, count=0)
+    stats = m._traffic_stats("bot")
+    assert stats["total_requests"] == 10 and stats["error_pct"] == 50.0 and stats["avg_latency_ms"] == 21.0
+    m.record_request("bot", 200, 1.0, count=_MAX_EVENTS * 2)
+    assert m._traffic_stats("bot")["total_requests"] == _MAX_EVENTS

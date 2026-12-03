@@ -458,6 +458,25 @@ def test_counts_and_latency_are_applied_exactly():
     assert _sample("gateway_dataplane_native_requests_total", status_class="2xx") - before_native == 1000
 
 
+def test_a_large_report_costs_the_same_as_a_small_one(monkeypatch):
+    """Each latency bucket is applied in one step: a report standing for a million requests is no
+    slower than one standing for ten, and its counts and SLO samples are still exact."""
+    import time
+
+    from app import main as gw
+    from app.observability import SLO, slo_tracker
+
+    # Its own SLOs, so a million samples do not fill the shared ones for the tests after it.
+    monkeypatch.setattr(slo_tracker, "slos", {"availability": SLO(name="availability")})
+    label = gw.obs_metric_path_label("/api/bulk/1")
+    before = _sample("gateway_requests_total", method="GET", path=label, status_code="200", protocol="http")
+    t = time.perf_counter()
+    dataplane_sync.apply_report(dataplane_sync.DataplaneReport(aggregates=[_agg(path="/api/bulk/1", n=1_000_000, secs=2000.0)]))
+    assert time.perf_counter() - t < 0.5
+    assert _sample("gateway_requests_total", method="GET", path=label, status_code="200", protocol="http") - before == 1_000_000
+    assert slo_tracker.slos["availability"]._win_total == 1_000_000
+
+
 def test_latency_lands_in_the_right_histogram_bucket():
     from app import main as gw
 
