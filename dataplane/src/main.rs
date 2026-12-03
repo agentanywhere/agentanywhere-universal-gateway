@@ -212,6 +212,23 @@ fn fail(message: String) -> ! {
     std::process::exit(2);
 }
 
+/// Every connection is a file: a client's to this side and this side's to the backend. With the
+/// usual soft limit of 1024, near 500 concurrent requests new connections start to fail before
+/// they are made, as if the backend had refused them, and a few in a row open the circuit
+/// breaker. The hard limit is the real ceiling, so ask for it.
+fn raise_open_file_limit() {
+    #[cfg(unix)]
+    unsafe {
+        let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) == 0 && lim.rlim_cur < lim.rlim_max {
+            let wanted = libc::rlimit { rlim_cur: lim.rlim_max, rlim_max: lim.rlim_max };
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &wanted) != 0 {
+                eprintln!("dataplane: cannot raise the open-file limit from {}", lim.rlim_cur);
+            }
+        }
+    }
+}
+
 fn main() {
     // `dataplane --judge-bodies` answers, for cases on stdin, what the boundary checks make of
     // each body. The conformance suite compares the answers with the Python gateway's.
@@ -248,6 +265,7 @@ fn main() {
         return pyjson::judge_stdin(true).unwrap_or_else(|e| fail(e));
     }
     let args = parse_args().unwrap_or_else(|e| fail(e));
+    raise_open_file_limit();
     // A file bootstraps the snapshot; with a token it is replaced by the control plane's, and until
     // the first answer arrives nothing is served natively.
     let snap = match &args.snapshot {
@@ -314,5 +332,18 @@ fn main() {
         .collect();
     for t in threads {
         let _ = t.join();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn the_open_file_limit_is_raised_to_the_hard_limit() {
+        super::raise_open_file_limit();
+        let mut lim = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+        assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut lim) }, 0);
+        // macOS caps the soft limit below an unlimited hard one; elsewhere they meet.
+        assert!(lim.rlim_cur == lim.rlim_max || (cfg!(target_os = "macos") && lim.rlim_cur >= 10240), "{} < {}", lim.rlim_cur, lim.rlim_max);
     }
 }

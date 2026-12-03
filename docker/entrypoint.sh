@@ -13,6 +13,11 @@
 # so the container's restart policy brings both back.
 set -euo pipefail
 
+# Each connection is a file: a client's to the gateway and the gateway's to the backend. The
+# usual soft limit of 1024 runs out near 500 concurrent requests, when new connections fail
+# before they are made. Raise it to the hard limit for both processes.
+ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
+
 PORT=${PORT_IN_CONTAINER:-8000}
 CONTROL_PORT=${DATAPLANE_CONTROL_PORT:-8001}
 DATAPLANE=${DATAPLANE_BIN:-/usr/local/bin/dataplane}
