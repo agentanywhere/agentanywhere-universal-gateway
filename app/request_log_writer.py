@@ -7,7 +7,7 @@
   dropped and counted, so a slow database cannot grow memory without limit or slow
   requests down. A crash can lose the rows still in the queue.
 * ``inline``  one task per request opens its own session, inserts one row and commits.
-  Nothing bounds the number of waiting tasks. The default before 0.9.2.
+  Nothing bounds the number of waiting tasks. The default before 0.10.
 * ``off``     no rows are written (the dashboard's log views stay empty).
 """
 from __future__ import annotations
