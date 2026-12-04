@@ -125,6 +125,7 @@ column. These behaviours changed and may need action:
 | From 0.9.2, SQLite runs in `WAL` mode with `synchronous=NORMAL`, keeping `gateway.db-wal` and `gateway.db-shm` beside the database. A power loss can lose the last commits but not corrupt the file. | Back up all three files together, keep the database on a local disk, or set `SQLITE_JOURNAL_MODE=` and `SQLITE_SYNCHRONOUS=` (empty) for SQLite's own defaults. |
 | From 0.9.2, a key's `last_used_at` is written at most once a minute. | Set `API_KEY_LAST_USED_INTERVAL_SECONDS=0` to write it on every request. |
 | From 0.9.2, anomaly scoring runs in batches off the request path (`AI_ANALYTICS_MODE=background`), so responses no longer carry `X-Anomaly-Detected` or `X-Anomaly-Score`. Anomaly logs, webhooks and alerts still fire, a fraction of a second later. | If a client reads those headers, set `AI_ANALYTICS_MODE=inline`. |
+| From 0.10, the Docker image runs the Rust data plane on port 8000 in front of the Python gateway (on `127.0.0.1:8001` inside the container) whenever `HTTP_BACKEND_URL` is set. Callers see the same answers; gRPC now works through the image. The image's `CMD` became an `ENTRYPOINT`. | If you override the container's command, start `/usr/local/bin/gateway-entrypoint` or run `uvicorn` yourself. For the old single-process image, set `DATAPLANE_ENABLED=false`. Give the container at least two CPUs under load. |
 
 ## Moving the Compose database to the volume
 

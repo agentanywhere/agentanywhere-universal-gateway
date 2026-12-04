@@ -886,11 +886,14 @@ async def logging_middleware(request: Request, call_next):
         process_time = time.time() - start_time
         # Set by the auth middleware when it answered the request itself.
         auth_rejected = bool(getattr(request.state, "auth_rejected", False))
+        # The Rust data plane polls /internal/dataplane/* twice a second. Those are the
+        # gateway talking to itself: keep them out of analytics, metrics and the request log.
+        internal_poll = request.url.path.startswith("/internal/dataplane")
         metric_path = _rejected_path_label(request.url.path) if auth_rejected else obs_metric_path_label(request.url.path)
 
         # Process through AI service
         try:
-            if auth_rejected or not settings.ai_analytics_enabled:
+            if auth_rejected or internal_poll or not settings.ai_analytics_enabled:
                 raise _SkipAI()
             request_data = {
                 "request_id": request_id,
@@ -935,22 +938,25 @@ async def logging_middleware(request: Request, call_next):
             pass
 
         # Structured access log line — stable schema for downstream tools.
-        logger.info(
-            "http_access",
-            **{
-                "http.request.method": request.method,
-                "http.request.path": request.url.path,
-                "http.request.query": str(request.url.query),
-                "http.response.status_code": response.status_code,
-                "http.response.bytes": int(response.headers.get("content-length", 0) or 0),
-                "http.duration_ms": round(process_time * 1000, 3),
-                "user_agent.original": request.headers.get("user-agent"),
-                "http.referrer": request.headers.get("referer"),
-            },
-        )
+        if not internal_poll:
+            logger.info(
+                "http_access",
+                **{
+                    "http.request.method": request.method,
+                    "http.request.path": request.url.path,
+                    "http.request.query": str(request.url.query),
+                    "http.response.status_code": response.status_code,
+                    "http.response.bytes": int(response.headers.get("content-length", 0) or 0),
+                    "http.duration_ms": round(process_time * 1000, 3),
+                    "user_agent.original": request.headers.get("user-agent"),
+                    "http.referrer": request.headers.get("referer"),
+                },
+            )
 
         # Observability: feed RED metrics + SLO tracker.
         try:
+            if internal_poll:
+                raise _SkipAI()
             tenant_id_metric = getattr(request.state, "tenant_id", None)
             obs_record_request(
                 method=request.method,
@@ -960,11 +966,13 @@ async def logging_middleware(request: Request, call_next):
                 protocol="http",
                 tenant=tenant_id_metric,
             )
+        except _SkipAI:
+            pass
         except Exception as obs_exc:  # noqa: BLE001
             logger.debug("observability_record_failed", error=str(obs_exc))
         
         # Record metrics
-        if settings.metrics_enabled:
+        if settings.metrics_enabled and not internal_poll:
             # Determine protocol from path
             if "/mcp" in request.url.path:
                 protocol = "mcp"
@@ -1125,6 +1133,7 @@ async def logging_middleware(request: Request, call_next):
                 "/admin/health",
                 "/admin/logs",
                 "/metrics",
+                "/internal/dataplane",
             )
             if not any(persist_path.startswith(p) for p in skip_persist_prefixes):
                 from app.models import RequestLog as RequestLogPydantic

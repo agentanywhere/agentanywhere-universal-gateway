@@ -13,12 +13,17 @@ The data plane is experimental and not for production. Read
 [its README](https://github.com/agentanywhere/agentanywhere-universal-gateway/blob/main/dataplane/README.md)
 for what it serves and its limits before you use it.
 
-## Installation has not changed
+## In the Docker image it is already running
 
-You need Rust only to try the data plane. The
-[Docker Compose quick start](deploy-with-docker-compose.md), the Python
-install and the Docker image are unchanged: they run the Python gateway
-alone, as before, and do not build or start the data plane.
+The Docker image (and so the
+[Docker Compose quick start](deploy-with-docker-compose.md)) contains the data
+plane and starts it on port 8000 in front of the Python gateway, which listens
+on `127.0.0.1:8001` inside the container as the control plane. Nothing to do,
+as long as `HTTP_BACKEND_URL` is set (Compose sets it); without it, or with
+`DATAPLANE_ENABLED=false`, the image runs the Python gateway alone on port
+8000. See [Settings for the image](#settings-for-the-image).
+
+The steps below are for running it outside Docker, next to a Python install.
 
 ## Steps
 
@@ -65,6 +70,27 @@ alone, as before, and do not build or start the data plane.
    gateway. Keys, rules and the console stay in the Python gateway; a change
    there reaches the data plane within about one sync interval
    (`--sync-interval-ms`, 500 by default).
+
+## Settings for the image
+
+| Setting | Default | What it does |
+|---|---|---|
+| `DATAPLANE_ENABLED` | `true` | `false` runs the Python gateway alone on port 8000, as images before 0.10 did. |
+| `DATAPLANE_TOKEN` | generated at start | The secret the data plane reads its snapshot with. The entrypoint makes a random one for each start when unset; set it only if something else must read `/internal/dataplane`. |
+| `DATAPLANE_WORKERS` | the CPUs the container may use | Threads the data plane runs requests on. |
+| `DATAPLANE_METRICS_LISTEN` | unset | An address such as `0.0.0.0:9101` for the data plane's own Prometheus metrics. |
+| `DATAPLANE_CONTROL_PORT` | `8001` | The port the Python gateway listens on inside the container (on `127.0.0.1`). |
+
+The entrypoint adds `127.0.0.1` to `TRUSTED_PROXIES`, so the Python gateway
+reads the client address the data plane passes on. If you set
+`TRUSTED_PROXIES` as a JSON list, include `127.0.0.1` yourself. If either
+process exits, the entrypoint stops the other and the container exits, so the
+restart policy brings both back.
+
+The data plane does most of the work on the request path, and the Python
+gateway keeps its snapshot current. Under heavy load give the container at
+least two CPUs, so that the Python gateway is not starved: when its snapshot
+falls behind, the data plane hands requests to it, which costs far more.
 
 ## Check it is working
 

@@ -1506,3 +1506,28 @@ async def test_the_snapshot_says_what_the_gateways_client_adds_to_a_request(db_s
     monkeypatch.setattr(router, "client", object())
     assert (await dataplane_sync.build_snapshot(db_session))["client_headers"] is None
     assert dataplane_sync._rule_actions(rule) is None
+
+
+def test_the_data_planes_own_polling_stays_out_of_logs_metrics_and_analytics(client, monkeypatch):
+    """The data plane polls /internal/dataplane/* twice a second; that is not traffic."""
+    from prometheus_client import REGISTRY
+    import app.main as main
+
+    def internal_samples():
+        return sum(
+            s.value for m in REGISTRY.collect() if m.name == "gateway_requests"
+            for s in m.samples if s.name == "gateway_requests_total" and "internal" in s.labels.get("path", "")
+        )
+
+    monkeypatch.setattr(get_settings(), "dataplane_token", "s3cret")
+    rows, scored = [], []
+    monkeypatch.setattr(main.request_log_writer, "submit", lambda log, key_id=None: rows.append(log.path))
+    monkeypatch.setattr(main.ai_service, "process_request", lambda data: scored.append(data) or {})
+    before = internal_samples()
+    r = client.get("/internal/dataplane/snapshot", headers={"X-Dataplane-Token": "s3cret"})
+    assert r.status_code == 200
+    client.get("/health")                      # ordinary traffic is still recorded
+    assert not any(p.startswith("/internal/dataplane") for p in rows)
+    assert "/health" in rows
+    assert not any(d.get("path", "").startswith("/internal/dataplane") for d in scored)
+    assert internal_samples() == before

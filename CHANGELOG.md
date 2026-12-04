@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Docker image contains the Rust data plane and runs it on port 8000 in
+  front of the Python gateway, which becomes the control plane on
+  `127.0.0.1:8001` inside the container (`docker/entrypoint.sh`). It starts
+  whenever `HTTP_BACKEND_URL` is set, so the Compose quick start uses it, and
+  gRPC works through the image. `DATAPLANE_ENABLED=false` runs the Python
+  gateway alone, as before. `DATAPLANE_WORKERS`, `DATAPLANE_METRICS_LISTEN`
+  and `DATAPLANE_CONTROL_PORT` tune it.
+
 ### Changed
 
 - The gateway no longer writes to the database on every request by default, which
