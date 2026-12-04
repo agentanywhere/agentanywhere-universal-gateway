@@ -97,14 +97,22 @@ PostgreSQL if you want to compare databases), and send load at a constant rate w
 | Configuration | What it is |
 |---|---|
 | `nodb` | request-log writes off (`REQUEST_LOG_MODE=off`); the ceiling with no persistence on the request path |
-| `sqlite` | SQLite with its defaults, one write per request |
-| `sqlite-wal` | SQLite with `SQLITE_JOURNAL_MODE=WAL`, `SQLITE_SYNCHRONOUS=NORMAL`, `SQLITE_BUSY_TIMEOUT_MS=5000` |
+| `sqlite` | SQLite with its own defaults (`DELETE`, `FULL`), one write per request: the behaviour before 0.9.2 |
+| `sqlite-wal` | SQLite with `SQLITE_JOURNAL_MODE=WAL`, `SQLITE_SYNCHRONOUS=NORMAL`, `SQLITE_BUSY_TIMEOUT_MS=5000` (the defaults since 0.9.2) |
 | `postgres` | PostgreSQL, one write per request |
 | any of these plus `-batched` | the same, with `REQUEST_LOG_MODE=batched` (rows written in batches by one task) |
 
 Run each rate for at least 45 seconds and discard the first 10, repeat a cell that looks odd, and keep the
 backend baseline: if the backend itself slows down at a rate, the gateway figure at that rate is not the
 gateway's. Near the point where a configuration stops coping, results vary from run to run.
+
+## Compare with other gateways
+
+`perf/compare/` runs this gateway, agentgateway, the LiteLLM proxy and a plain nginx
+reverse proxy on the same fleet, pinned to the same cores, each requiring an API key, and
+finds the highest rate each one sustains. Its
+[README](https://github.com/agentanywhere/agentanywhere-universal-gateway/blob/main/perf/compare/README.md)
+gives the rules and how to run it.
 
 ## Read the results fairly
 

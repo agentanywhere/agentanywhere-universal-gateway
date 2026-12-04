@@ -19,6 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The gateway no longer writes to the database on every request by default, which
+  made the database the bottleneck (SQLite above all):
+  - a key's `last_used_at` is written at most once a minute
+    (`API_KEY_LAST_USED_INTERVAL_SECONDS`, default 60; it was written and
+    committed on every request);
+  - request-log rows are written in batches (`REQUEST_LOG_MODE=batched`; it was
+    `inline`, one transaction per request);
+  - SQLite uses `WAL` with `synchronous=NORMAL` and a five-second busy timeout
+    (it used SQLite's own `DELETE` and `FULL`: a disk sync per commit).
+- Anomaly scoring no longer runs in the request path by default. Requests are
+  queued and scored in batches by a background task (`AI_ANALYTICS_MODE=background`),
+  one model call per batch instead of two per request; logs, webhooks, alerts
+  and the AI pages are unchanged. Responses no longer carry `X-Anomaly-Detected`
+  or `X-Anomaly-Score` unless `AI_ANALYTICS_MODE=inline`.
+  Each old behaviour is one setting away; see
+  [Upgrade the gateway](docs/how-to/upgrade.md#behaviour-changes-in-this-release).
 - The Python control plane applies the data plane's reports in one step per
   latency bucket instead of once per request served, so their cost no longer
   grows with traffic and Python keeps up with a busy data plane on fewer
