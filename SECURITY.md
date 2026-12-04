@@ -4,10 +4,10 @@
 
 | Version | Supported |
 |---------|-----------|
-| 0.9.x   | Yes       |
-| < 0.9   | No        |
+| 0.10.x  | Yes       |
+| < 0.10  | No        |
 
-The current version is 0.9.1; see the [changelog](CHANGELOG.md).
+The current version is 0.10.0; see the [changelog](CHANGELOG.md).
 
 ## Reporting a vulnerability
 

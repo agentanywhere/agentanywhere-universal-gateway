@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
 ### Added
 
 - The Docker image contains the Rust data plane and runs it on port 8000 in
@@ -366,6 +368,7 @@ See [docs/known-limitations.md](docs/known-limitations.md) for the full list.
   chooses. `nginx/nginx.conf` now overwrites the header with `$remote_addr`.
 
 
-[Unreleased]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/agentanywhere/agentanywhere-universal-gateway/releases/tag/v0.9.0

@@ -9,7 +9,7 @@
   whole batch with one model call); otherwise ``process_request`` per entry.
 * ``inline``  the engine runs in the request path, before the response is sent, and an
   anomaly adds ``X-Anomaly-Detected`` and ``X-Anomaly-Score`` to that response. The
-  behaviour before 0.9.2.
+  behaviour before 0.10.
 """
 from __future__ import annotations
 
