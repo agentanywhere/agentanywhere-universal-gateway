@@ -85,3 +85,24 @@ def test_tracker_record_updates_gauges_without_scanning():
     info = tracker.get("avail")
     assert info["sample_count"] == 101
     assert info["availability"] == pytest.approx(100 / 101)
+
+
+def test_recording_many_at_once_matches_recording_each():
+    one_by_one, at_once = SLO(name="a", target=0.9, latency_threshold_ms=100.0), SLO(name="b", target=0.9, latency_threshold_ms=100.0)
+    for ok, ms, n in [(True, 20.0, 30), (False, 20.0, 5), (True, 250.0, 7)]:
+        for _ in range(n):
+            one_by_one.record(ok, ms)
+        at_once.record(ok, ms, count=n)
+    assert at_once.availability() == pytest.approx(one_by_one.availability())
+    assert at_once.burn_rate() == pytest.approx(one_by_one.burn_rate())
+    assert len(at_once.samples) == len(one_by_one.samples) == 42
+    for p in (0.5, 0.95, 0.99):
+        assert at_once.latency_percentile(p) == one_by_one.latency_percentile(p)
+
+
+def test_recording_more_than_the_sample_cap_keeps_the_cap_and_the_exact_counts():
+    slo = SLO(name="t", target=0.9)
+    slo.record(True, 5.0, count=slo.samples.maxlen + 10)
+    slo.record(False, 5.0, count=0)
+    assert len(slo.samples) == slo.samples.maxlen
+    assert slo._win_total == slo.samples.maxlen + 10 and slo.availability() == 1.0

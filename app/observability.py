@@ -35,6 +35,7 @@ import threading
 import time
 import uuid
 from collections import defaultdict, deque
+from itertools import repeat
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -519,24 +520,30 @@ class SLO:
     _win_total: int = field(default=0, repr=False)
     _win_good: int = field(default=0, repr=False)
 
-    def record(self, success: bool, latency_ms: float) -> None:
+    def record(self, success: bool, latency_ms: float, count: int = 1) -> None:
+        """Record ``count`` requests that all had this outcome and latency."""
+        if count <= 0:
+            return
         # Combine HTTP success with latency-target success when configured.
         if self.latency_threshold_ms is not None and latency_ms > self.latency_threshold_ms:
             success = False
         now = time.time()
         sample = SLOSample(timestamp=now, success=success, latency_ms=latency_ms)
-        self.samples.append(sample)
+        if count == 1:
+            self.samples.append(sample)
+        else:  # samples are never changed once stored, so one object can stand for all of them
+            self.samples.extend(repeat(sample, min(count, self.samples.maxlen or count)))
         second = int(now)
         if self._buckets and self._buckets[-1][0] == second:
             bucket = self._buckets[-1]
         else:
             bucket = [second, 0, 0]
             self._buckets.append(bucket)
-        bucket[1] += 1
-        self._win_total += 1
+        bucket[1] += count
+        self._win_total += count
         if success:
-            bucket[2] += 1
-            self._win_good += 1
+            bucket[2] += count
+            self._win_good += count
         self._expire(now)
 
     def _expire(self, now: float) -> None:
@@ -640,10 +647,10 @@ class SLOTracker:
     def remove(self, name: str) -> bool:
         return self.slos.pop(name, None) is not None
 
-    def record(self, name: str, success: bool, latency_ms: float) -> None:
+    def record(self, name: str, success: bool, latency_ms: float, count: int = 1) -> None:
         slo = self.slos.get(name)
-        if slo:
-            slo.record(success, latency_ms)
+        if slo and count > 0:
+            slo.record(success, latency_ms, count)
             avail = slo.availability()
             burn = slo.burn_rate()
             if avail is not None:
@@ -651,10 +658,10 @@ class SLOTracker:
             if burn is not None and not math.isinf(burn):
                 slo_burn_rate.labels(slo=name).set(burn)
 
-    def record_global(self, success: bool, latency_ms: float) -> None:
-        """Record against every registered SLO."""
+    def record_global(self, success: bool, latency_ms: float, count: int = 1) -> None:
+        """Record ``count`` requests with this outcome and latency against every registered SLO."""
         for name in list(self.slos.keys()):
-            self.record(name, success, latency_ms)
+            self.record(name, success, latency_ms, count)
 
     def list_slos(self) -> List[Dict[str, Any]]:
         return [slo.to_dict() for slo in self.slos.values()]
@@ -954,30 +961,58 @@ def record_request(
     protocol: str = "http",
     tenant: Optional[str] = None,
     error: Optional[BaseException] = None,
+    count: int = 1,
 ) -> None:
     """Record a request against the RED metrics + SLOs.
 
     Called from the request middleware (`app.main`); also safe to call
-    from plugin code.
+    from plugin code. ``count`` records that many requests with the same
+    labels, status and duration in one step, as the data plane's reports
+    replay them: the same counts, histogram buckets and sums as calling
+    this ``count`` times.
     """
+    if count <= 0:
+        return
     route = normalize_route(path)
     tenant_label = tenant or "_"
     cls = status_class(status_code)
     red_request_count.labels(
         method=method, route=route, status_class=cls,
         protocol=protocol, tenant=tenant_label,
-    ).inc()
-    red_request_duration.labels(
+    ).inc(count)
+    observe_many(red_request_duration.labels(
         method=method, route=route, protocol=protocol, tenant=tenant_label,
-    ).observe(duration_seconds)
+    ), duration_seconds, count)
     if status_code >= 500 or error is not None:
         red_error_count.labels(
             method=method, route=route, protocol=protocol,
             tenant=tenant_label,
             error_class=type(error).__name__ if error else f"http_{status_code}",
-        ).inc()
+        ).inc(count)
     success = status_code < 500 and error is None
-    slo_tracker.record_global(success=success, latency_ms=duration_seconds * 1000.0)
+    slo_tracker.record_global(success=success, latency_ms=duration_seconds * 1000.0, count=count)
+
+
+def observe_many(histogram: Any, amount: float, count: int) -> None:
+    """``count`` observations of ``amount`` on one histogram (a labelled child) in one step:
+    the same bucket counts, count and sum as calling ``observe`` that many times."""
+    if count <= 0:
+        return
+    if count == 1:
+        histogram.observe(amount)
+        return
+    buckets = getattr(histogram, "_buckets", None)
+    bounds = getattr(histogram, "_upper_bounds", None)
+    total = getattr(histogram, "_sum", None)
+    if buckets is None or bounds is None or total is None:  # not the prometheus_client histogram we know
+        for _ in range(count):
+            histogram.observe(amount)
+        return
+    total.inc(amount * count)
+    for i, bound in enumerate(bounds):
+        if amount <= bound:
+            buckets[i].inc(count)
+            break
 
 
 # ---------------------------------------------------------------------------

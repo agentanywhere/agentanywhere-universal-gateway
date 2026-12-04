@@ -287,3 +287,49 @@ class TestRecordRequest:
         after = slo_tracker.get("availability")
         # availability should drop after 20 5xx samples
         assert (after.get("availability") or 1.0) < before_avail
+
+
+def test_observe_many_matches_observing_one_at_a_time():
+    from prometheus_client import CollectorRegistry, Histogram
+
+    from app.observability import observe_many
+
+    reg = CollectorRegistry()
+    h = Histogram("t_seconds", "t", ["k"], buckets=(0.01, 0.1, 1.0), registry=reg)
+    for amount, n in [(0.004, 3), (0.05, 10), (0.5, 1), (7.0, 4), (0.1, 2)]:
+        for _ in range(n):
+            h.labels(k="each").observe(amount)
+        observe_many(h.labels(k="many"), amount, n)
+    observe_many(h.labels(k="many"), 0.05, 0)
+
+    def samples(k):
+        return {(s.name, s.labels.get("le")): s.value for m in reg.collect() for s in m.samples
+                if s.labels.get("k") == k and not s.name.endswith("_created")}
+
+    each, many = samples("each"), samples("many")
+    assert each.keys() == many.keys()
+    for key, value in each.items():
+        assert many[key] == pytest.approx(value), key
+
+
+def test_record_request_with_a_count_matches_recording_each():
+    from prometheus_client import REGISTRY
+
+    from app import observability as obs
+
+    def snap(route):
+        labels = dict(method="GET", route=route, protocol="http", tenant="_")
+        return (REGISTRY.get_sample_value("gateway_red_requests_total", {**labels, "status_class": "5xx"}) or 0,
+                REGISTRY.get_sample_value("gateway_red_request_duration_seconds_count", labels) or 0,
+                REGISTRY.get_sample_value("gateway_red_request_duration_seconds_sum", labels) or 0,
+                REGISTRY.get_sample_value("gateway_red_errors_total", {**labels, "error_class": "http_503"}) or 0)
+
+    a, b = obs.normalize_route("/count-each"), obs.normalize_route("/count-many")
+    before_a, before_b = snap(a), snap(b)
+    for _ in range(6):
+        obs.record_request(method="GET", path="/count-each", status_code=503, duration_seconds=0.02)
+    obs.record_request(method="GET", path="/count-many", status_code=503, duration_seconds=0.02, count=6)
+    obs.record_request(method="GET", path="/count-many", status_code=503, duration_seconds=0.02, count=0)
+    da = [x - y for x, y in zip(snap(a), before_a)]
+    db = [x - y for x, y in zip(snap(b), before_b)]
+    assert da == pytest.approx(db) and da[0] == 6

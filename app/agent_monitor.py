@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import deque
+from itertools import repeat
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import structlog
@@ -44,13 +45,17 @@ class AgentMonitor:
         self._started_at = time.time()
 
     # ------------------------------------------------------------------ traffic
-    def record_request(self, slug: str, status_code: int, latency_ms: float) -> None:
-        """Record one proxied request (called from the agent-edge proxy)."""
-        if not slug:
+    def record_request(self, slug: str, status_code: int, latency_ms: float, count: int = 1) -> None:
+        """Record one proxied request (called from the agent-edge proxy), or ``count`` alike ones."""
+        if not slug or count <= 0:
             return
         ok = status_code < 500
         dq = self._events.setdefault(slug, deque(maxlen=_MAX_EVENTS))
-        dq.append((time.time(), ok, float(latency_ms)))
+        event = (time.time(), ok, float(latency_ms))
+        if count == 1:
+            dq.append(event)
+        else:
+            dq.extend(repeat(event, min(count, _MAX_EVENTS)))
 
     def _traffic_stats(self, slug: str) -> Dict[str, Any]:
         dq = self._events.get(slug)

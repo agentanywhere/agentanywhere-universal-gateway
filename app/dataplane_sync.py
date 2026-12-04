@@ -1439,50 +1439,54 @@ class DataplaneReport(BaseModel):
 def apply_report(report: DataplaneReport) -> Dict[str, int]:
     """Feed what the data plane served into the same metrics, SLOs and request log a request through
     this gateway would have fed. Counts are exact; each latency bucket is applied as that many
-    observations at the bucket's mean, which keeps both the bucket counts and the sum exact."""
+    observations at the bucket's mean, which keeps both the bucket counts and the sum exact.
+
+    Each bucket is applied in one step, not once per request, so the cost of a report follows the
+    number of distinct groups in it, not the number of requests it stands for."""
     from app import main as gw
     from app.models import RequestLog
-    from app.observability import slo_tracker
+    from app.observability import observe_many
 
+    metrics_on = gw.settings.metrics_enabled
     counted = 0
     for agg in report.aggregates:
         metric_path = gw._rejected_path_label(agg.path) if agg.rejected else gw.obs_metric_path_label(agg.path)
         protocol = metric_protocol(agg.path)
         # A request the data plane forwarded to an agent feeds the agent board, as one proxied here does.
         agent = gw.agent_edge_config.resolve(agg.path)
-        for i, pair in enumerate(agg.buckets[: len(_BOUNDS) + 1]):
+        hist = None
+        if metrics_on:
+            hist = gw.metrics.request_duration.labels(method=agg.method, path=metric_path, protocol=protocol)
+        served = 0
+        for pair in agg.buckets[: len(_BOUNDS) + 1]:
             n, total = int(pair[0]), float(pair[1])
             if n <= 0:
                 continue
             mean = total / n
-            counted += n
+            served += n
             if agent is not None:
                 from app.agent_monitor import agent_monitor
 
-                for _ in range(n):
-                    agent_monitor.record_request(agent.slug, agg.status, round(mean * 1000, 1))
-            for _ in range(n):
-                gw.obs_record_request(
-                    method=agg.method, path=metric_path, status_code=agg.status,
-                    duration_seconds=mean, protocol="http", tenant=agg.tenant,
-                )
-            if gw.settings.metrics_enabled:
-                gw.metrics.request_count.labels(
-                    method=agg.method, path=metric_path, status_code=agg.status, protocol=protocol
-                ).inc(n)
-                hist = gw.metrics.request_duration.labels(method=agg.method, path=metric_path, protocol=protocol)
-                for _ in range(n):
-                    hist.observe(mean)
-                gw.metrics.dataplane_native_requests.labels(
-                    status_class=f"{agg.status // 100}xx"
-                ).inc(n)
-                if agg.rejected and agg.status == 429:
-                    gw.metrics.rate_limit_hits.labels(client_id=agg.client_id or "anonymous").inc(n)
-                # The error counter, as _log_handled_error and the proxy's own handler feed it.
-                if agg.status >= 500 and agg.error_code:
-                    gw.metrics.error_count.labels(error_type=agg.error_code, protocol="gateway").inc(n)
-                if agg.status >= 500 and agg.error_type:
-                    gw.metrics.error_count.labels(error_type=agg.error_type, protocol="unknown").inc(n)
+                agent_monitor.record_request(agent.slug, agg.status, round(mean * 1000, 1), count=n)
+            gw.obs_record_request(
+                method=agg.method, path=metric_path, status_code=agg.status,
+                duration_seconds=mean, protocol="http", tenant=agg.tenant, count=n,
+            )
+            if hist is not None:
+                observe_many(hist, mean, n)
+        counted += served
+        if metrics_on and served:
+            gw.metrics.request_count.labels(
+                method=agg.method, path=metric_path, status_code=agg.status, protocol=protocol
+            ).inc(served)
+            gw.metrics.dataplane_native_requests.labels(status_class=f"{agg.status // 100}xx").inc(served)
+            if agg.rejected and agg.status == 429:
+                gw.metrics.rate_limit_hits.labels(client_id=agg.client_id or "anonymous").inc(served)
+            # The error counter, as _log_handled_error and the proxy's own handler feed it.
+            if agg.status >= 500 and agg.error_code:
+                gw.metrics.error_count.labels(error_type=agg.error_code, protocol="gateway").inc(served)
+            if agg.status >= 500 and agg.error_type:
+                gw.metrics.error_count.labels(error_type=agg.error_type, protocol="unknown").inc(served)
 
     skipped = max(0, int(report.rows_skipped))
     for row in report.rows:
