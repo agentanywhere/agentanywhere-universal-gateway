@@ -98,7 +98,7 @@ def test_rate_limit_is_exact_with_the_key_cache(mock_route, client, cached_auth)
 
 @pytest.mark.asyncio
 @patch("app.routing.Router.route_request")
-async def test_tenant_quota_is_enforced_with_the_key_cache(mock_route, client, cached_auth, db_session):
+async def test_tenant_quota_is_enforced_with_the_key_cache(mock_route, client, cached_auth, db_session, tenant_clock_still):
     mock_route.return_value = httpx.Response(200, json={"status": "ok"})
     created = _new_key(client, per_minute=100)
 
