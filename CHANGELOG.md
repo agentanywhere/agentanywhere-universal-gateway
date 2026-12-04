@@ -42,6 +42,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `record_request` in `app.observability` takes a `count`, and so do
   `SLO.record`, `SLOTracker.record` and `record_global`.
 
+### Fixed
+
+- The data plane, and both processes in the Docker image, raise their
+  open-file limit to the hard limit at start. With the usual soft limit of
+  1024, at around 500 concurrent requests new connections to the backend
+  failed before they were made, were counted as the backend refusing them,
+  and a few in a row opened the circuit breaker, which then refused all
+  traffic for its timeout.
+
 ## [0.9.1] - 2026-11-25
 
 ### Added
