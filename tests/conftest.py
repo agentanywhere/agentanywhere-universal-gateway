@@ -51,6 +51,17 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+@pytest.fixture
+def tenant_clock_still(monkeypatch):
+    """Tenant usage is counted per minute window, so requests either side of a minute boundary
+    land in two windows and a quota a test fills never fills. Hold the clock the tenant
+    repository reads still, half way through a minute."""
+    import app.repositories.tenant_repo as tenant_repo
+    frozen = tenant_repo.utcnow().replace(second=30, microsecond=0)
+    monkeypatch.setattr(tenant_repo, "utcnow", lambda: frozen)
+    return frozen
+
+
 @pytest.fixture(autouse=True)
 def _reset_metric_path_labels():
     """The gateway caps how many distinct `path` metric labels it will create; a whole test run

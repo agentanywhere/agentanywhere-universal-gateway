@@ -497,7 +497,7 @@ async def tenant_key(db_session):
     await svc.delete(db_session, "cov-gw-tenant")
 
 
-def test_tenant_resolved_header_and_quota_429(gwdb, monkeypatch, db_session, tenant_key):
+def test_tenant_resolved_header_and_quota_429(gwdb, monkeypatch, db_session, tenant_key, tenant_clock_still):
     backend(monkeypatch, jresp())
     h = {"X-API-Key": tenant_key}
     r = gwdb.get("/mcp/t", headers=h)
