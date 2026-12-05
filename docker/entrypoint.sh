@@ -54,6 +54,7 @@ control=$!
 args=(--listen "0.0.0.0:$PORT" --backend "$HTTP_BACKEND_URL"
       --control "http://127.0.0.1:$CONTROL_PORT")
 [ -n "${DATAPLANE_WORKERS:-}" ] && args+=(--workers "$DATAPLANE_WORKERS")
+[ -n "${DATAPLANE_MAX_BACKEND_CONNECTIONS:-}" ] && args+=(--max-backend-connections "$DATAPLANE_MAX_BACKEND_CONNECTIONS")
 [ -n "${DATAPLANE_METRICS_LISTEN:-}" ] && args+=(--metrics-listen "$DATAPLANE_METRICS_LISTEN")
 "$DATAPLANE" "${args[@]}" &
 dataplane=$!

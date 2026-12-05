@@ -29,7 +29,9 @@ the Python gateway is configured with (`MCP_BACKEND_URL`, `A2A_BACKEND_URL`, `AG
 they arrive with the snapshot, so they are set in one place. The token can also come from `DATAPLANE_TOKEN`.
 `/internal/dataplane` is served only when the token is set, and the data plane answers `404` to any client that asks
 for `/internal/...`. Tunables: `--sync-interval-ms` (default 500), `--max-staleness-ms` (default 5000), `--workers N` (default: one per
-core) and `--access-log` (off by default).
+core), `--max-backend-connections N` (default 1024: the most requests waiting on one backend at once, so the most
+connections busy with it, shared out among the workers; a request past it waits, inside its timeout, and idle
+connections kept for reuse are capped at the same number) and `--access-log` (off by default).
 
 ## Threads
 

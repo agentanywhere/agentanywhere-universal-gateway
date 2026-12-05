@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The data plane caps the requests it has waiting on one backend, and so the
+  connections busy with it (1024 by default;
+  `DATAPLANE_MAX_BACKEND_CONNECTIONS` in the image,
+  `--max-backend-connections` on the binary). Idle connections kept for
+  reuse are capped at the same number. Without a cap, every request
+  waiting on a slow backend opened a connection of its own, so a moment's
+  stall under heavy load opened thousands at once. A backend then closed
+  idle connections to make room (nginx does at its default of 768 per
+  worker), the requests sent on them failed, and five such failures in a row
+  opened the circuit breaker; or the gateway ran out of local ports.
+  Requests past the cap wait for a connection, as the Python gateway's HTTP
+  client waits for one from its pool.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
