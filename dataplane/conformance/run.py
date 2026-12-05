@@ -524,16 +524,19 @@ def main() -> int:
             wait_healthy(f"http://127.0.0.1:{bport}/health", procs[0])
             wait_healthy(f"http://127.0.0.1:{gport}/health", procs[1])
 
-            def make_key(name, per_min):
+            def make_key(name, per_min, per_hour=1000):
                 r = httpx.post(f"http://127.0.0.1:{gport}/admin/api-keys",
-                               params={"name": name, "rate_limit_per_minute": per_min, "rate_limit_per_hour": 1000},
+                               params={"name": name, "rate_limit_per_minute": per_min, "rate_limit_per_hour": per_hour},
                                headers={"Authorization": f"Bearer {admin}"}, timeout=10)
                 r.raise_for_status()
                 return r.json()
 
             # Separate keys per target and per limit, so the two planes never share a counter.
             keys = {"py": make_key("conf-py", 1000), "rs": make_key("conf-rs", 1000),
-                    "py_lim": make_key("conf-py-lim", 3), "rs_lim": make_key("conf-rs-lim", 3)}
+                    "py_lim": make_key("conf-py-lim", 3), "rs_lim": make_key("conf-rs-lim", 3),
+                    # Spent only on waiting for rule changes to arrive, so the waits never use up
+                    # the hourly allowance the scenarios' own requests count against.
+                    "caught": make_key("conf-caught-up", 1_000_000, 1_000_000)}
             # The data plane gets its keys from the Python gateway; a fast interval and a short
             # staleness limit keep the live scenarios quick.
             procs.append(subprocess.Popen([str(BIN), "--listen", f"127.0.0.1:{dport}", "--control-token", "conformance-token",
@@ -1826,11 +1829,33 @@ def main() -> int:
                 ok = a.status_code == b.status_code == 200 and mark(a) == mark(b) == ("yes" if marked else None) and said_by(b) == by
                 check(f"transformation rules: {name}", ok, f"[{b.status_code}] by {said_by(b)}, the backend saw X-Shaped: {mark(a)} and {mark(b)}")
 
+            def caught_up():
+                """Wait until the data plane holds every rule change made so far.
+
+                A scenario often makes or removes several rules one after the other, and a sync can
+                fall between them, so seeing one of them arrive says nothing about the rest. Rules are
+                made in order and a snapshot reads them all at once: once a marker rule made after the
+                others has arrived, so have they. The marker is removed at once; it writes a header of its
+                own on a path no scenario asks for, so no other rule can stand in for it."""
+                caught_up.count += 1
+                path = f"/api/routed/caught-up-{caught_up.count}/1"
+                rule = post("/admin/transformations", {"name": f"caught up {caught_up.count}", "path_pattern": path.rsplit("/", 1)[0] + "/*",
+                                                       "request_config": {"headers_set": {"X-Caught-Up": str(caught_up.count)}}})
+
+                def there():
+                    r = shaped(rs, keys["caught"]["key"], "GET", path)
+                    return said_by(r) == "data plane" and lines(r.json()["headers"]).get("x-caught-up") == str(caught_up.count)
+                try:
+                    return wait_until(there)
+                finally:
+                    httpx.delete(f"{py}/admin/transformations/{rule['id']}", headers=adm, timeout=10).raise_for_status()
+            caught_up.count = 0
+
             def rules_reached(path, by, marked, method="GET"):
                 def there():
                     r = shaped(rs, keys["rs"]["key"], method, path)
                     return said_by(r) == by and mark(r) == ("yes" if marked else None)
-                return wait_until(there)
+                return caught_up() and wait_until(there)
 
             def remove_rules(rules):
                 for rule in rules:
