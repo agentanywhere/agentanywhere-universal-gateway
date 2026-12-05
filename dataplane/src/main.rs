@@ -44,10 +44,18 @@ struct Args {
     report_interval: Duration,
     rows_per_second: u32,
     workers: usize,
+    /// How many requests may wait on one backend at once, across all workers: so how many
+    /// connections may be busy with it.
+    max_backend_connections: usize,
     access_log: bool,
     /// Where this side's own metrics are served, when anywhere.
     metrics: Option<SocketAddr>,
 }
+
+/// Enough for any steady load this side can carry (a few dozen connections carry ten thousand
+/// requests a second to a fast backend), and few enough that a stall does not become a storm
+/// of new connections: without a limit, every request waiting on a slow backend opens one.
+const DEFAULT_MAX_BACKEND_CONNECTIONS: usize = 1024;
 
 fn parse_args() -> Result<Args, String> {
     let (mut listen, mut snapshot, mut backend, mut control) =
@@ -56,6 +64,7 @@ fn parse_args() -> Result<Args, String> {
     let (mut interval_ms, mut staleness_ms) = (500u64, 5000u64);
     let (mut report_ms, mut rows_per_sec) = (1000u64, 1000u32);
     let mut workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let mut max_backend_connections = DEFAULT_MAX_BACKEND_CONNECTIONS;
     let mut access_log = false;
     let mut metrics = None;
     let mut it = std::env::args().skip(1);
@@ -67,6 +76,9 @@ fn parse_args() -> Result<Args, String> {
         let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--workers" => workers = value()?.parse().map_err(|e| format!("--workers: {e}"))?,
+            "--max-backend-connections" => {
+                max_backend_connections = value()?.parse().map_err(|e| format!("--max-backend-connections: {e}"))?
+            }
             "--listen" => listen = value()?,
             "--metrics-listen" => metrics = Some(value()?.parse().map_err(|e| format!("--metrics-listen: {e}"))?),
             "--snapshot" => snapshot = value()?,
@@ -94,6 +106,7 @@ fn parse_args() -> Result<Args, String> {
         report_interval: Duration::from_millis(report_ms),
         rows_per_second: rows_per_sec,
         workers: workers.max(1),
+        max_backend_connections: max_backend_connections.max(1),
         access_log,
         metrics,
     })
@@ -295,6 +308,7 @@ fn main() {
         mqtt,
         token: args.token.as_deref().and_then(|t| hyper::header::HeaderValue::from_str(t).ok()),
         counts: metrics::Counts::new(args.workers),
+        backend_connections_per_worker: args.max_backend_connections.div_ceil(args.workers).max(1),
     });
     state.replace(snap);
     mqtt::start(state.clone(), mqtt_events).unwrap_or_else(|e| fail(format!("cannot start the MQTT thread: {e}")));

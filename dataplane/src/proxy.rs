@@ -372,6 +372,9 @@ pub struct State {
     pub token: Option<HeaderValue>,
     /// What the workers count for this side's own metrics.
     pub counts: crate::metrics::Counts,
+    /// How many HTTP/1 requests one worker may have waiting on one backend at once, so how many
+    /// connections it may hold open to it: `--max-backend-connections` shared out among workers.
+    pub backend_connections_per_worker: usize,
 }
 
 impl State {
@@ -396,6 +399,8 @@ pub struct Worker {
     grpc_secure: Option<Client<hyper_rustls::HttpsConnector<HttpConnector>, Body>>,
     /// The snapshot as of `generation`, behind a reference count only this worker touches.
     held: Mutex<(u64, Arc<Arc<Snapshot>>)>,
+    /// For each backend this worker has spoken to, a permit per connection it may hold open.
+    gates: Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>,
     index: usize,
 }
 
@@ -432,9 +437,11 @@ impl Worker {
     pub fn new(shared: Arc<State>, index: usize) -> Worker {
         let mut connector = HttpConnector::new();
         connector.set_nodelay(true);
+        // No more idle connections kept than the worker may use at once.
+        let idle = shared.backend_connections_per_worker;
         let client = Client::builder(TokioExecutor::new())
             .pool_idle_timeout(Duration::from_secs(30))
-            .pool_max_idle_per_host(512)
+            .pool_max_idle_per_host(idle)
             .build(connector);
         let mut connector = HttpConnector::new();
         connector.set_nodelay(true);
@@ -447,7 +454,7 @@ impl Worker {
             connector.enforce_http(false);
             let connector =
                 hyper_rustls::HttpsConnectorBuilder::new().with_tls_config((**config).clone()).https_only().enable_http1().wrap_connector(connector);
-            Client::builder(TokioExecutor::new()).pool_idle_timeout(Duration::from_secs(30)).pool_max_idle_per_host(512).build(connector)
+            Client::builder(TokioExecutor::new()).pool_idle_timeout(Duration::from_secs(30)).pool_max_idle_per_host(idle).build(connector)
         });
         let grpc_secure = tls().map(|config| {
             let mut connector = HttpConnector::new();
@@ -458,7 +465,7 @@ impl Worker {
                 hyper_rustls::HttpsConnectorBuilder::new().with_tls_config((**config).clone()).https_only().enable_http2().wrap_connector(connector);
             Client::builder(TokioExecutor::new()).http2_only(true).pool_idle_timeout(Duration::from_secs(90)).build(connector)
         });
-        Worker { shared, client, secure, grpc, grpc_secure, held, index }
+        Worker { shared, client, secure, grpc, grpc_secure, held, gates: Mutex::default(), index }
     }
 
     /// Send a request to an upstream, over TLS if that is how it is reached.
@@ -467,6 +474,20 @@ impl Worker {
             Some(secure) if to.tls => secure.request(req),
             _ => self.client.request(req),
         }
+    }
+
+    /// The permits for connections to this upstream. A request holds one from before it is sent
+    /// until its answer's head arrives, which on HTTP/1 is while it holds a connection; one that
+    /// finds none free waits, inside its timeout, as the Python gateway's client waits for a
+    /// connection from its pool.
+    fn gate(&self, to: &Upstream) -> Arc<tokio::sync::Semaphore> {
+        let mut gates = self.gates.lock().unwrap();
+        if let Some(gate) = gates.get(&to.text) {
+            return gate.clone();
+        }
+        let gate = Arc::new(tokio::sync::Semaphore::new(self.shared.backend_connections_per_worker));
+        gates.insert(to.text.clone(), gate.clone());
+        gate
     }
 
     /// The current snapshot and the generation it belongs to.
@@ -3283,7 +3304,12 @@ async fn forward(
             }
         }
     }
-    let sent = w.send(to, req);
+    let gate = w.gate(to);
+    let sent = async move {
+        // The semaphore is never closed, so a permit always comes.
+        let _permit = gate.acquire_owned().await;
+        w.send(to, req).await
+    };
     let answer = match timeout {
         Some(limit) => tokio::time::timeout(limit, sent).await.map_err(|_| Unanswered::TimedOut)?,
         None => sent.await,

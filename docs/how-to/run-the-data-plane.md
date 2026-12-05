@@ -78,6 +78,7 @@ The steps below are for running it outside Docker, next to a Python install.
 | `DATAPLANE_ENABLED` | `true` | `false` runs the Python gateway alone on port 8000, as images before 0.10 did. |
 | `DATAPLANE_TOKEN` | generated at start | The secret the data plane reads its snapshot with. The entrypoint makes a random one for each start when unset; set it only if something else must read `/internal/dataplane`. |
 | `DATAPLANE_WORKERS` | the CPUs the container may use | Threads the data plane runs requests on. |
+| `DATAPLANE_MAX_BACKEND_CONNECTIONS` | `1024` | The most requests the data plane has waiting on one backend at once, so the most connections busy with it; a request past it waits, inside its timeout. Idle connections kept for reuse are capped at the same number, so the backend sees at most twice this. Set it so that is within what the backend accepts: nginx's default is 768 per worker process. |
 | `DATAPLANE_METRICS_LISTEN` | unset | An address such as `0.0.0.0:9101` for the data plane's own Prometheus metrics. |
 | `DATAPLANE_CONTROL_PORT` | `8001` | The port the Python gateway listens on inside the container (on `127.0.0.1`). |
 
