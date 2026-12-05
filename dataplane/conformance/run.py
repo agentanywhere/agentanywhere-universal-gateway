@@ -524,16 +524,19 @@ def main() -> int:
             wait_healthy(f"http://127.0.0.1:{bport}/health", procs[0])
             wait_healthy(f"http://127.0.0.1:{gport}/health", procs[1])
 
-            def make_key(name, per_min):
+            def make_key(name, per_min, per_hour=1000):
                 r = httpx.post(f"http://127.0.0.1:{gport}/admin/api-keys",
-                               params={"name": name, "rate_limit_per_minute": per_min, "rate_limit_per_hour": 1000},
+                               params={"name": name, "rate_limit_per_minute": per_min, "rate_limit_per_hour": per_hour},
                                headers={"Authorization": f"Bearer {admin}"}, timeout=10)
                 r.raise_for_status()
                 return r.json()
 
             # Separate keys per target and per limit, so the two planes never share a counter.
             keys = {"py": make_key("conf-py", 1000), "rs": make_key("conf-rs", 1000),
-                    "py_lim": make_key("conf-py-lim", 3), "rs_lim": make_key("conf-rs-lim", 3)}
+                    "py_lim": make_key("conf-py-lim", 3), "rs_lim": make_key("conf-rs-lim", 3),
+                    # Spent only on waiting for rule changes to arrive, so the waits never use up
+                    # the hourly allowance the scenarios' own requests count against.
+                    "caught": make_key("conf-caught-up", 1_000_000, 1_000_000)}
             # The data plane gets its keys from the Python gateway; a fast interval and a short
             # staleness limit keep the live scenarios quick.
             procs.append(subprocess.Popen([str(BIN), "--listen", f"127.0.0.1:{dport}", "--control-token", "conformance-token",
@@ -1840,7 +1843,7 @@ def main() -> int:
                                                        "request_config": {"headers_set": {"X-Caught-Up": str(caught_up.count)}}})
 
                 def there():
-                    r = shaped(rs, keys["rs"]["key"], "GET", path)
+                    r = shaped(rs, keys["caught"]["key"], "GET", path)
                     return said_by(r) == "data plane" and lines(r.json()["headers"]).get("x-caught-up") == str(caught_up.count)
                 try:
                     return wait_until(there)
