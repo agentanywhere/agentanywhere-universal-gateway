@@ -10,6 +10,9 @@
 # for rust), and ~/gw/run/secrets.env with ADMIN_TOKEN and SECRET_KEY.
 set -euo pipefail
 TARGET=${TARGET:?}; BACKEND_URL=${BACKEND_URL:?}; CORES=${CORES:-0-1}
+# Per-key rate limit for envoy and kong; the default is far above any rate in a run, as
+# this gateway's bench key is (rate_limit_per_minute=1000000000), so it is checked, not hit.
+RATE_PER_MINUTE=${RATE_PER_MINUTE:-1000000000}
 NCORES=$(( ${CORES#*-} - ${CORES%-*} + 1 ))
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUN=$HOME/run; mkdir -p "$RUN"; chmod 700 "$RUN"
@@ -113,14 +116,16 @@ case $TARGET in
   envoy)
     KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"
     HOSTPORT=${BACKEND_URL#http://}
-    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOST@#${HOSTPORT%:*}#" -e "s#@BACKEND_PORT@#${HOSTPORT##*:}#" "$HERE/envoy.yaml" > "$RUN/envoy.yaml"
+    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOST@#${HOSTPORT%:*}#" -e "s#@BACKEND_PORT@#${HOSTPORT##*:}#" \
+      -e "s#@RATE_PER_MINUTE@#$RATE_PER_MINUTE#g" "$HERE/envoy.yaml" > "$RUN/envoy.yaml"
     nohup taskset -c "$CORES" "$HOME/bin/envoy" -c "$RUN/envoy.yaml" --concurrency "$NCORES" \
       --disable-hot-restart --log-level warn > "$RUN/envoy.log" 2>&1 &
     ;;
   kong)          # the open-source image, DB-less, the whole container pinned to CORES
     KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"
     mkdir -p "$RUN/kong"
-    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" "$HERE/kong.yaml" > "$RUN/kong/kong.yaml"
+    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" \
+      -e "s#@RATE_PER_MINUTE@#$RATE_PER_MINUTE#g" "$HERE/kong.yaml" > "$RUN/kong/kong.yaml"
     chmod 755 "$RUN/kong"; chmod 644 "$RUN/kong/kong.yaml"
     sudo docker run -d --name kong-bench --network host --cpuset-cpus "$CORES" --ulimit nofile=1048576:1048576 \
       -v "$RUN/kong/kong.yaml:/kong/kong.yaml:ro" -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/kong/kong.yaml \

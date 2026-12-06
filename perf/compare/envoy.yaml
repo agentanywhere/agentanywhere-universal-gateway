@@ -1,6 +1,8 @@
 # Envoy as a reverse proxy that requires one static API key in X-API-Key: a route that
 # matches the header exactly forwards to the backend, every other request gets 401.
-# Filled in by target_up.sh (@KEY@, @BACKEND_HOST@, @BACKEND_PORT@). No admin listener,
+# The local rate limit filter limits each key to @RATE_PER_MINUTE@ requests a minute
+# (one token bucket per key, shared by all worker threads; 429 when it runs out).
+# Filled in by target_up.sh (@KEY@, @BACKEND_HOST@, @BACKEND_PORT@, @RATE_PER_MINUTE@). No admin listener,
 # no access log. The circuit-breaker thresholds are raised from Envoy's default of 1024
 # so that they, not the proxy, would never set the result.
 static_resources:
@@ -23,12 +25,28 @@ static_resources:
                   headers:
                   - name: x-api-key
                     string_match: {exact: "@KEY@"}
-                route: {cluster: backend}
+                route:
+                  cluster: backend
+                  rate_limits:
+                  - actions:
+                    - request_headers: {header_name: x-api-key, descriptor_key: api_key}
               - match: {prefix: "/"}
                 direct_response:
                   status: 401
                   body: {inline_string: '{"error":"API key required"}'}
           http_filters:
+          - name: envoy.filters.http.local_ratelimit
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+              stat_prefix: rate_limit
+              token_bucket: {max_tokens: @RATE_PER_MINUTE@, tokens_per_fill: @RATE_PER_MINUTE@, fill_interval: 60s}
+              filter_enabled:
+                default_value: {numerator: 100, denominator: HUNDRED}
+              filter_enforced:
+                default_value: {numerator: 100, denominator: HUNDRED}
+              descriptors:
+              - entries: [{key: api_key, value: "@KEY@"}]
+                token_bucket: {max_tokens: @RATE_PER_MINUTE@, tokens_per_fill: @RATE_PER_MINUTE@, fill_interval: 60s}
           - name: envoy.filters.http.router
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
