@@ -14,7 +14,7 @@ the same machines, under the same rules, so that the comparison can be rerun by 
 | `rust` | the Rust data plane in front of the Python gateway, both on the pinned cores |
 | `rust-split` | the Rust data plane on the pinned cores, the Python control plane on the next core |
 | `image` | the Docker image as shipped (`IMAGE`, default `gw-local:0.10-dev`), the whole container pinned to the cores with `--cpuset-cpus`, default settings |
-| `agentgateway` | [agentgateway](https://agentgateway.dev/) standalone, with a strict static API key |
+| `agentgateway` | [agentgateway](https://agentgateway.dev/) standalone, with a strict static API key and a local rate limit keyed on it |
 | `envoy` | [Envoy](https://www.envoyproxy.io/), with a route that forwards only requests carrying the static key in `X-API-Key`, and the local rate limit filter limiting that key |
 | `kong` | [Kong Gateway](https://github.com/Kong/kong) open source (`kong:3.9.5` image, DB-less), with the `key-auth` plugin, one consumer and the `rate-limiting` plugin (local policy); the whole container pinned to the cores with `--cpuset-cpus` |
 | `litellm` | the [LiteLLM](https://docs.litellm.ai/) proxy, with a pass-through endpoint and its master key |
@@ -86,8 +86,7 @@ low); `--step` sets how fast it climbs.
 - Results near a target's limit vary from run to run by several per cent. Repeat a run
   before drawing a conclusion from a small difference.
 - The targets do different amounts of work: nginx compares one header with a static key
-  and proxies; agentgateway looks the key up in its key-auth feature; Envoy and Kong also
-  count every request against a per-key rate limit (`RATE_PER_MINUTE`, by default far above
+  and proxies; agentgateway, Envoy and Kong check the key and also count every request against a per-key rate limit (`RATE_PER_MINUTE`, by default far above
   any rate in a run, like this gateway's bench key); this gateway also applies its rate limits, IP rules, policies and transformations and
   records metrics; LiteLLM's proxy runs its own request hooks and, on the chat path,
   parses the completion and computes usage and cost. Say which configuration a number came

@@ -10,7 +10,7 @@
 # for rust), and ~/gw/run/secrets.env with ADMIN_TOKEN and SECRET_KEY.
 set -euo pipefail
 TARGET=${TARGET:?}; BACKEND_URL=${BACKEND_URL:?}; CORES=${CORES:-0-1}
-# Per-key rate limit for envoy and kong; the default is far above any rate in a run, as
+# Per-key rate limit for agentgateway, envoy and kong; the default is far above any rate in a run, as
 # this gateway's bench key is (rate_limit_per_minute=1000000000), so it is checked, not hit.
 RATE_PER_MINUTE=${RATE_PER_MINUTE:-1000000000}
 NCORES=$(( ${CORES#*-} - ${CORES%-*} + 1 ))
@@ -110,7 +110,8 @@ case $TARGET in
     ;;
   agentgateway)
     KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"
-    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" -e "s#@THREADS@#$NCORES#" "$HERE/agentgateway.yaml" > "$RUN/agentgateway.yaml"
+    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" -e "s#@THREADS@#$NCORES#" \
+      -e "s#@RATE_PER_MINUTE@#$RATE_PER_MINUTE#g" "$HERE/agentgateway.yaml" > "$RUN/agentgateway.yaml"
     nohup taskset -c "$CORES" env ${AGW_ENV:-} "$HOME/bin/agentgateway" -f "$RUN/agentgateway.yaml" > "$RUN/agentgateway.log" 2>&1 &
     ;;
   envoy)
