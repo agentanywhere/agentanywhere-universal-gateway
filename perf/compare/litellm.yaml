@@ -1,6 +1,14 @@
-# LiteLLM proxy forwarding /api/* to the benchmark backend through a pass-through
-# endpoint, with the master key checked on every request (auth: true; no database).
+# LiteLLM proxy with the master key checked on every request (no database), in two ways:
+#   litellm       a pass-through endpoint forwarding /api/* to the backend (auth: true)
+#   litellm-chat  its main path, /v1/chat/completions, routed to the backend as an
+#                 OpenAI-compatible model ("bench"); the backend returns a fixed completion
 # Filled in by target_up.sh (@BACKEND@). The master key comes from LITELLM_MASTER_KEY.
+model_list:
+  - model_name: bench
+    litellm_params:
+      model: openai/bench
+      api_base: "@BACKEND@/v1"
+      api_key: "unused"
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   pass_through_endpoints:

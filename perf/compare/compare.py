@@ -24,6 +24,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from perf.fleet.ladder import Fleet as _Fleet, last_json  # noqa: E402
@@ -42,13 +43,22 @@ class Fleet(_Fleet):
             raise RuntimeError(f"{role}: {command[:80]} failed: {out.stderr[-400:]}")
         return out.stdout
 
-HEADER = {"litellm": "Authorization: Bearer"}   # every other target takes X-API-Key
+# every other target takes X-API-Key
+HEADER = {"litellm": "Authorization: Bearer", "litellm-chat": "Authorization: Bearer"}
+# litellm-chat sends a chat completion to LiteLLM's main path instead of GET --path
+CHAT = ("/v1/chat/completions", json.dumps({"model": "bench", "messages": [{"role": "user", "content": "hi"}]}))
+REQUEST = {"litellm-chat": CHAT}
 
 
 def attack(fleet: Fleet, target: str, url: str, rate: int, duration: int, warmup: int, tag: str) -> Dict[str, Any]:
     header = HEADER.get(target, "X-API-Key:")
+    body = ""
+    if target in REQUEST:
+        path, payload = REQUEST[target]
+        url = urlunsplit(urlsplit(url)._replace(path=path))
+        body = " " + shlex.quote(payload)
     out = fleet.run("loadgen", f"bash ~/gw/perf/compare/attack.sh {url} {rate} {duration} {warmup} "
-                               f"~/results/{tag} {shlex.quote(header)}", timeout=duration + 180)
+                               f"~/results/{tag} {shlex.quote(header)}{body}", timeout=duration + 180)
     return last_json(out)
 
 
@@ -60,10 +70,10 @@ def sustained(res: Dict[str, Any], rate: int, p99_limit: float) -> bool:
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--fleet", default="fleet.json")
-    p.add_argument("--targets", default="nginx,python,python-nodb,rust,agentgateway,litellm")
+    p.add_argument("--targets", default="nginx,python,python-nodb,rust,agentgateway,envoy,kong,litellm")
     p.add_argument("--cores", default="0-1")
     p.add_argument("--start-rate", type=int, default=500)
-    p.add_argument("--start-rates", default="python=50,python-nodb=50,python-tuned=50,litellm=50",
+    p.add_argument("--start-rates", default="python=50,python-nodb=50,python-tuned=50,litellm=20,litellm-chat=20",
                    help="per-target start rates, overriding --start-rate")
     p.add_argument("--step", type=float, default=1.4, help="rate multiplier between attacks")
     p.add_argument("--max-rate", type=int, default=200000)

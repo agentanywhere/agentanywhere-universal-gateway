@@ -3,7 +3,8 @@
 # benchmark backend, pinned to the cores in CORES (default 0-1), with a static API key
 # required on every request. Writes the key the load generator must send to ~/run/key.
 #
-#   TARGET=nginx|python|python-nodb|python-tuned|rust|rust-split|image|agentgateway|litellm  BACKEND_URL=http://10.60.1.5:8003  bash target_up.sh
+#   TARGET=nginx|python|python-nodb|python-tuned|rust|rust-split|image|agentgateway|envoy|kong|litellm|litellm-chat \
+#     BACKEND_URL=http://10.60.1.5:8003  bash target_up.sh
 #
 # Expects the repository in ~/gw with its virtualenv (and dataplane/target/release/dataplane
 # for rust), and ~/gw/run/secrets.env with ADMIN_TOKEN and SECRET_KEY.
@@ -14,7 +15,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 RUN=$HOME/run; mkdir -p "$RUN"; chmod 700 "$RUN"
 
 stop_all() {
-  sudo docker rm -f gw-bench >/dev/null 2>&1 || true
+  sudo docker rm -f gw-bench kong-bench >/dev/null 2>&1 || true
+  pkill -f 'bin/envoy' 2>/dev/null || true
   pkill -f 'uvicorn app.main' 2>/dev/null || true
   pkill -f 'multiprocessing' 2>/dev/null || true
   pkill -f 'release/dataplane' 2>/dev/null || true
@@ -22,7 +24,7 @@ stop_all() {
   pkill -f 'litellm' 2>/dev/null || true
   sudo pkill -f 'nginx: master' 2>/dev/null || true
   for _ in $(seq 1 40); do ss -ltn | grep -qE ':(8000|8001) ' || return 0; sleep 0.5; done
-  pkill -9 -f 'uvicorn|multiprocessing|dataplane|agentgateway|litellm' 2>/dev/null || true
+  pkill -9 -f 'uvicorn|multiprocessing|dataplane|agentgateway|bin/envoy|litellm' 2>/dev/null || true
   sudo pkill -9 nginx 2>/dev/null || true
   sleep 1
 }
@@ -108,7 +110,26 @@ case $TARGET in
     sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" -e "s#@THREADS@#$NCORES#" "$HERE/agentgateway.yaml" > "$RUN/agentgateway.yaml"
     nohup taskset -c "$CORES" env ${AGW_ENV:-} "$HOME/bin/agentgateway" -f "$RUN/agentgateway.yaml" > "$RUN/agentgateway.log" 2>&1 &
     ;;
-  litellm)
+  envoy)
+    KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"
+    HOSTPORT=${BACKEND_URL#http://}
+    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOST@#${HOSTPORT%:*}#" -e "s#@BACKEND_PORT@#${HOSTPORT##*:}#" "$HERE/envoy.yaml" > "$RUN/envoy.yaml"
+    nohup taskset -c "$CORES" "$HOME/bin/envoy" -c "$RUN/envoy.yaml" --concurrency "$NCORES" \
+      --disable-hot-restart --log-level warn > "$RUN/envoy.log" 2>&1 &
+    ;;
+  kong)          # the open-source image, DB-less, the whole container pinned to CORES
+    KEY=$(static_key); cp "$RUN/static.key" "$RUN/key"
+    mkdir -p "$RUN/kong"
+    sed -e "s#@KEY@#$KEY#" -e "s#@BACKEND_HOSTPORT@#${BACKEND_URL#http://}#" "$HERE/kong.yaml" > "$RUN/kong/kong.yaml"
+    chmod 755 "$RUN/kong"; chmod 644 "$RUN/kong/kong.yaml"
+    sudo docker run -d --name kong-bench --network host --cpuset-cpus "$CORES" --ulimit nofile=1048576:1048576 \
+      -v "$RUN/kong/kong.yaml:/kong/kong.yaml:ro" -e KONG_DATABASE=off -e KONG_DECLARATIVE_CONFIG=/kong/kong.yaml \
+      -e KONG_PROXY_LISTEN="0.0.0.0:8000 reuseport backlog=65535" -e KONG_ADMIN_LISTEN=off \
+      -e KONG_PROXY_ACCESS_LOG=off -e KONG_LOG_LEVEL=warn -e KONG_ANONYMOUS_REPORTS=off \
+      -e KONG_NGINX_WORKER_PROCESSES="$NCORES" -e KONG_NGINX_EVENTS_WORKER_CONNECTIONS=16384 \
+      "${KONG_IMAGE:-kong:3.9.5}" >/dev/null
+    ;;
+  litellm|litellm-chat)   # one proxy; litellm-chat only sends to /v1/chat/completions instead
     KEY=sk-$(static_key); printf %s "$KEY" > "$RUN/key"
     sed -e "s#@BACKEND@#$BACKEND_URL#" "$HERE/litellm.yaml" > "$RUN/litellm.yaml"
     cd "$HOME"
@@ -122,3 +143,8 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8000/api/bench")
 ok=$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $(cat "$RUN/key")" -H "Authorization: Bearer $(cat "$RUN/key")" "http://127.0.0.1:8000/api/bench")
 echo "target up: $TARGET cores=$CORES without-key=$code with-key=$ok"
 [ "$ok" = 200 ] && [ "$code" != 200 ] || { echo "key check failed (without=$code with=$ok)" >&2; exit 1; }
+if [ "$TARGET" = litellm-chat ]; then
+  chat=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $(cat "$RUN/key")" -H 'Content-Type: application/json' \
+    -d '{"model":"bench","messages":[{"role":"user","content":"hi"}]}' http://127.0.0.1:8000/v1/chat/completions)
+  [ "$chat" = 200 ] || { echo "chat completion through litellm failed ($chat)" >&2; tail -20 "$RUN/litellm.log" >&2; exit 1; }
+fi

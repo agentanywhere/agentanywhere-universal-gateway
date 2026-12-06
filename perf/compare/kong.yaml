@@ -1,0 +1,20 @@
+# Kong Gateway (open source, DB-less) in front of the benchmark backend, with the
+# key-auth plugin requiring one consumer's key in X-API-Key. Filled in by target_up.sh
+# (@KEY@, @BACKEND_HOSTPORT@).
+_format_version: "3.0"
+services:
+- name: backend
+  url: http://@BACKEND_HOSTPORT@
+  routes:
+  - name: all
+    paths: ["/"]
+    strip_path: false
+  plugins:
+  - name: key-auth
+    config:
+      key_names: [x-api-key]
+      hide_credentials: true
+consumers:
+- username: bench
+  keyauth_credentials:
+  - key: "@KEY@"
