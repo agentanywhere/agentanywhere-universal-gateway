@@ -1,0 +1,65 @@
+# Envoy as a reverse proxy that requires one static API key in X-API-Key: a route that
+# matches the header exactly forwards to the backend, every other request gets 401.
+# The local rate limit filter limits each key to @RATE_PER_MINUTE@ requests a minute
+# (one token bucket per key, shared by all worker threads; 429 when it runs out).
+# Filled in by target_up.sh (@KEY@, @BACKEND_HOST@, @BACKEND_PORT@, @RATE_PER_MINUTE@). No admin listener,
+# no access log. The circuit-breaker thresholds are raised from Envoy's default of 1024
+# so that they, not the proxy, would never set the result.
+static_resources:
+  listeners:
+  - name: bench
+    address: {socket_address: {address: 0.0.0.0, port_value: 8000}}
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: bench
+          route_config:
+            virtual_hosts:
+            - name: all
+              domains: ["*"]
+              routes:
+              - match:
+                  prefix: "/"
+                  headers:
+                  - name: x-api-key
+                    string_match: {exact: "@KEY@"}
+                route:
+                  cluster: backend
+                  rate_limits:
+                  - actions:
+                    - request_headers: {header_name: x-api-key, descriptor_key: api_key}
+              - match: {prefix: "/"}
+                direct_response:
+                  status: 401
+                  body: {inline_string: '{"error":"API key required"}'}
+          http_filters:
+          - name: envoy.filters.http.local_ratelimit
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+              stat_prefix: rate_limit
+              token_bucket: {max_tokens: @RATE_PER_MINUTE@, tokens_per_fill: @RATE_PER_MINUTE@, fill_interval: 60s}
+              filter_enabled:
+                default_value: {numerator: 100, denominator: HUNDRED}
+              filter_enforced:
+                default_value: {numerator: 100, denominator: HUNDRED}
+              descriptors:
+              - entries: [{key: api_key, value: "@KEY@"}]
+                token_bucket: {max_tokens: @RATE_PER_MINUTE@, tokens_per_fill: @RATE_PER_MINUTE@, fill_interval: 60s}
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: backend
+    type: STATIC
+    connect_timeout: 2s
+    circuit_breakers:
+      thresholds:
+      - {max_connections: 100000, max_pending_requests: 100000, max_requests: 100000}
+    load_assignment:
+      cluster_name: backend
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address: {socket_address: {address: "@BACKEND_HOST@", port_value: @BACKEND_PORT@}}

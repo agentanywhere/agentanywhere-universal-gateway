@@ -1,0 +1,27 @@
+# Kong Gateway (open source, DB-less) in front of the benchmark backend, with the
+# key-auth plugin requiring one consumer's key in X-API-Key, and the rate-limiting plugin
+# limiting each consumer to @RATE_PER_MINUTE@ requests a minute (policy local: counters in
+# Kong's shared memory, no database or Redis). Filled in by target_up.sh (@KEY@,
+# @BACKEND_HOSTPORT@, @RATE_PER_MINUTE@).
+_format_version: "3.0"
+services:
+- name: backend
+  url: http://@BACKEND_HOSTPORT@
+  routes:
+  - name: all
+    paths: ["/"]
+    strip_path: false
+  plugins:
+  - name: key-auth
+    config:
+      key_names: [x-api-key]
+      hide_credentials: true
+  - name: rate-limiting
+    config:
+      minute: @RATE_PER_MINUTE@
+      limit_by: consumer
+      policy: local
+consumers:
+- username: bench
+  keyauth_credentials:
+  - key: "@KEY@"

@@ -1,5 +1,7 @@
 # agentgateway (standalone) as a reverse proxy that requires one static API key in
-# X-API-Key. Filled in by target_up.sh (@KEY@, @BACKEND_HOSTPORT@, @THREADS@).
+# X-API-Key, with a local rate limit of @RATE_PER_MINUTE@ requests a minute per verified
+# key (429 when it runs out). Filled in by target_up.sh (@KEY@, @BACKEND_HOSTPORT@,
+# @THREADS@, @RATE_PER_MINUTE@).
 config:
   workerThreads: @THREADS@
   adminAddr: "off"
@@ -20,5 +22,12 @@ gateways:
 routes:
 - name: backend
   gateways: [bench]
+  policies:
+    localRateLimit:
+    - type: requests
+      maxTokens: @RATE_PER_MINUTE@
+      tokensPerFill: @RATE_PER_MINUTE@
+      fillInterval: 60s
+      key: apiKey.key.unredacted()
   backends:
   - host: "@BACKEND_HOSTPORT@"
