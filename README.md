@@ -27,7 +27,7 @@ is the gateway.
 | **Licence** | Apache-2.0 |
 | **Requirements** | Docker with Compose, or Python 3.10 to 3.12. Redis and PostgreSQL are optional |
 | **Install** | `docker compose --profile backends up -d --build` ([quick start](#quick-start)) |
-| **Status** | Version 0.10.0, an early release ([changelog](CHANGELOG.md), [known limitations](docs/known-limitations.md)) |
+| **Status** | Version 0.10.1, an early release ([changelog](CHANGELOG.md), [known limitations](docs/known-limitations.md)) |
 | **Maintainer** | [ShepHertz Technologies](https://gateway.agentanywhere.ai/) |
 
 <p align="center">
@@ -79,7 +79,7 @@ commands. Published ports listen on `127.0.0.1` only; see
 you change that.
 
 Each release is also published as an image, so the gateway alone needs no build:
-`docker pull ghcr.io/agentanywhere/agentanywhere-universal-gateway:0.10.0` (or `:latest`).
+`docker pull ghcr.io/agentanywhere/agentanywhere-universal-gateway:0.10.1` (or `:latest`).
 It reads the same settings as above (`--env-file .env`, with `ADMIN_TOKEN` set)
 and serves the API on port 8000; the console is not in that image. See
 [Without Compose](docs/how-to/deploy-with-docker-compose.md#without-compose-one-container-or-kubernetes)
@@ -324,7 +324,7 @@ yourself. See [Run the Rust data plane](docs/how-to/run-the-data-plane.md).
 
 ### Is it ready for production?
 
-Version 0.10.0 is an early release. It has an automated test suite that runs on
+Version 0.10.1 is an early release. It has an automated test suite that runs on
 every push, a Dockerfile, a Compose file and an nginx configuration. Some
 settings look like controls but are not enforced yet. Read the [known limitations](docs/known-limitations.md)
 and work through [Secure the gateway for production](docs/how-to/secure-for-production.md)
