@@ -7,7 +7,7 @@
 | 0.10.x  | Yes       |
 | < 0.10  | No        |
 
-The current version is 0.10.0; see the [changelog](CHANGELOG.md).
+The current version is 0.10.1; see the [changelog](CHANGELOG.md).
 
 ## Reporting a vulnerability
 
