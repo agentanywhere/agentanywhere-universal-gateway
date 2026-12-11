@@ -2,9 +2,11 @@
 
 ## What it is
 
-AgentAnywhere Universal Gateway is a reverse proxy, written in Python with
-FastAPI, that you run in front of agent and application backends. It gives
-every backend behind it the same front door:
+AgentAnywhere Universal Gateway is an open-source gateway that you run in front
+of agent and application backends. A Rust data plane serves the requests; a
+Python (FastAPI) control plane runs the admin API, the console and the
+configuration the data plane reads. It gives every backend behind it the same
+front door:
 
 - **one credential scheme**: API keys created through an admin API;
 - **one set of limits**: per-key requests per minute and per hour, and

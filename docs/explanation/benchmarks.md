@@ -1,16 +1,16 @@
 # Performance compared with other gateways
 
-How many requests a second can the gateway sustain, and how does that compare
-with other open-source gateways doing the same job? We ran it against Envoy,
-agentgateway, Kong and LiteLLM's proxy on the same machines, under the same
-rules, with a harness anyone can rerun ([`perf/compare/`](https://github.com/agentanywhere/agentanywhere-universal-gateway/tree/main/perf/compare)).
+With a key check and a per-key rate limit on every request, the AgentAnywhere
+data plane sustained about twice the requests per second of Envoy and
+agentgateway on one, two and three cores, and the Docker image as shipped was
+ahead of both. At ordinary load the data plane, Envoy and agentgateway answered
+within about 2 ms at p99, and Kong within 6 ms.
+
+We ran the gateway against Envoy, agentgateway, Kong and LiteLLM's proxy on the
+same machines, under the same rules, with a harness anyone can rerun
+([`perf/compare/`](https://github.com/agentanywhere/agentanywhere-universal-gateway/tree/main/perf/compare)).
 A plain nginx reverse proxy that only checks a key shows how fast these machines
 can proxy at all.
-
-**In short:** with a key check and a per-key rate limit on every request, the
-data plane sustained about twice what Envoy and agentgateway did on one, two and
-three cores, and the Docker image as shipped was ahead of both. At ordinary load
-every gateway except LiteLLM answered within about 2 ms at p99.
 
 ![Sustained requests per second for each gateway on one, two and three cores](../img/benchmarks-sustained.svg)
 

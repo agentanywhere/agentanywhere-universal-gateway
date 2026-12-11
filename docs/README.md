@@ -1,8 +1,16 @@
-# Documentation map
+# AgentAnywhere Universal Gateway documentation
 
-Documentation for AgentAnywhere Universal Gateway, grouped by what you want to
-do. If you are new, start with the first tutorial and read the known
-limitations before you deploy anything.
+AgentAnywhere Universal Gateway is an open-source (Apache-2.0), self-hosted
+gateway for AI agents and APIs. It sits in front of MCP, A2A, gRPC, HTTP/REST,
+WebSocket and other backends and gives them one set of API keys, per-key rate
+limits, tenant quotas, policies, routing and metrics. A Rust data plane serves
+the requests and a Python control plane runs the admin API and console. With a
+key check and a rate limit on every request it sustained about twice what Envoy
+and agentgateway did on the same cores
+([how it was measured](explanation/benchmarks.md)).
+
+The pages below are grouped by what you want to do. If you are new, start with
+the first tutorial and read the known limitations before you deploy anything.
 
 If a page and the gateway disagree, the gateway is right and the page has a
 bug; please [report it](support.md).

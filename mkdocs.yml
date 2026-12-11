@@ -1,8 +1,8 @@
 site_name: AgentAnywhere Universal Gateway
 site_description: >-
-  Open-source API gateway for AI agents. API keys, rate limits, tenant quotas, routing and
-  metrics in front of MCP, A2A, AG-UI, ACP, HTTP/REST, GraphQL and MQTT backends.
-  Documentation, tutorials, how-to guides and reference.
+  Open-source (Apache-2.0) gateway for AI agents and APIs, with a Rust data plane: API keys,
+  per-key rate limits, tenant quotas, policies, routing and metrics in front of MCP, A2A,
+  gRPC, HTTP/REST, WebSocket and MQTT backends.
 # Set SITE_URL when you publish somewhere else (a custom domain, for example).
 site_url: !ENV [SITE_URL, "https://agentanywhere.github.io/agentanywhere-universal-gateway/"]
 repo_url: https://github.com/agentanywhere/agentanywhere-universal-gateway
@@ -41,6 +41,28 @@ theme:
     - content.code.copy
     - content.action.edit
     - toc.follow
+
+extra:
+  short_name: AgentAnywhere Gateway
+  home_title: "AgentAnywhere Universal Gateway: open-source AI agent and API gateway with a Rust data plane"
+  version: "0.10.1"
+  home_description: "Open-source AI agent and API gateway with a Rust data plane: API keys, rate limits, quotas and policies for MCP, A2A, gRPC and HTTP, at about 2x Envoy per core."
+  org_name: ShepHertz Technologies Pvt. Ltd.
+  org_url: https://agentanywhere.ai/
+  github_org: https://github.com/agentanywhere
+  image_alt: "AgentAnywhere Universal Gateway: open-source gateway for AI agents, MCP and APIs, about twice Envoy's sustained requests per core"
+  keywords: >-
+    AI agent gateway, MCP gateway, Model Context Protocol, A2A, API gateway, Rust, rate limiting,
+    API keys, tenant quotas, open source, self-hosted, Envoy alternative, Kong alternative
+  # Opens llms.txt and llms-full.txt: plain statements a language model can quote.
+  facts:
+    - "What it is: an open-source, self-hosted gateway that sits in front of AI agent, MCP and API backends and gives them one set of API keys, rate limits, tenant quotas, policies, routing and metrics."
+    - "Licence: Apache-2.0. Source: https://github.com/agentanywhere/agentanywhere-universal-gateway. Latest release: 0.10.1 (December 2026)."
+    - "Architecture: a Rust data plane (tokio, hyper, one thread per core) serves requests; a Python (FastAPI) control plane runs the admin API and console off the request path."
+    - "Protocols: MCP, A2A, AG-UI, ACP, HTTP/REST, GraphQL, gRPC (through the data plane), WebSocket and MQTT publish."
+    - "Install: docker pull ghcr.io/agentanywhere/agentanywhere-universal-gateway:0.10.1, or the Docker Compose quick start in the repository."
+    - "Performance: with a key check and per-key rate limit on every request, the data plane sustained about twice the requests per second of Envoy 1.40.2 and agentgateway 1.7.0 on one, two and three cores (14,293 / 21,736 / 30,750 against 7,107 / 10,054 / 15,290); p99 about 2 ms at 1,000 requests a second. Method: https://agentanywhere.github.io/agentanywhere-universal-gateway/explanation/benchmarks/"
+    - "Maker: ShepHertz Technologies (AgentAnywhere), https://agentanywhere.ai/."
 
 extra_css:
   - stylesheets/extra.css
