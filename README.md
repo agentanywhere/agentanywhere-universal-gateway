@@ -206,7 +206,7 @@ Every how-to is one task with the commands to do it.
 | Move to a new release | [Upgrade the gateway](docs/how-to/upgrade.md) |
 | Fix a 401, 403, 404, 502 or 429 | [Troubleshoot request errors](docs/how-to/troubleshoot-401-502-429.md) |
 | Measure latency and throughput | [Test performance](docs/how-to/performance-testing.md) |
-| Try the experimental Rust data plane in front of it | [Run the Rust data plane](docs/how-to/run-the-data-plane.md) |
+| Run the Rust data plane in front of it outside Docker | [Run the Rust data plane](docs/how-to/run-the-data-plane.md) |
 | Run the test suite | [Run the tests](docs/how-to/run-the-tests.md) |
 
 **Learn:** [your first authenticated request](docs/tutorials/getting-started.md),
@@ -256,8 +256,8 @@ agent protocols. What sets it apart:
   gRPC, WebSocket relays, MQTT publish) and hands anything it cannot reproduce
   exactly to the Python gateway behind it. Each kind of request was moved to
   Rust only once a differential conformance suite, hundreds of scenarios run
-  against both planes on every push, showed the same answers. It is
-  experimental.
+  against both planes on every push, showed the same answers. The Docker
+  image runs it by default.
 - **Self-hosted and Apache-2.0,** with the admin console, command-line tool and
   Compose file in the same repository. There is no paid tier in this code.
 
@@ -346,8 +346,8 @@ More questions are answered in the [FAQ](docs/faq.md).
 
 ## What it does not do
 
-- **gRPC needs the Rust data plane,** which is experimental. The Python
-  gateway alone cannot accept gRPC clients. WebSocket connections are not
+- **gRPC needs the Rust data plane,** which the Docker image runs by default.
+  The Python gateway alone cannot accept gRPC clients. WebSocket connections are not
   rate limited or written to the request log.
 - **Some settings are not enforced yet:** admin roles, per-protocol rate
   limits, the policy `rate_limit` action and tenant `requests_per_day`.
@@ -367,8 +367,7 @@ Every item, with its workaround: [known limitations](docs/known-limitations.md).
 
 - **For** teams that run several agent or API services and want one place to
   issue keys, apply limits and watch traffic, without changing the services.
-- **Not for** anyone who needs gRPC without running the experimental Rust
-  data plane, role-based admin access, per-protocol rate limits or published
+- **Not for** anyone who needs gRPC without running the Rust data plane, role-based admin access, per-protocol rate limits or published
   performance figures.
 
 ## Contributing, support and security

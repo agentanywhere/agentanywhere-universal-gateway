@@ -1,4 +1,4 @@
-# Run the Rust data plane (experimental)
+# Run the Rust data plane
 
 **Goal:** put the optional Rust data plane in front of the gateway, so that it
 serves the common requests itself and hands everything else to the Python
@@ -9,9 +9,10 @@ gateway.
 Rust toolchain (stable, from [rustup.rs](https://rustup.rs)). Nothing else:
 the data plane has no other dependencies.
 
-The data plane is experimental and not for production. Read
+Read
 [its README](https://github.com/agentanywhere/agentanywhere-universal-gateway/blob/main/dataplane/README.md)
-for what it serves and its limits before you use it.
+for what it serves itself, what it hands to the Python gateway, and where the
+two still differ.
 
 ## In the Docker image it is already running
 

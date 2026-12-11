@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Rust data plane is no longer labelled experimental. The Docker image has run
+  it in front of the Python gateway by default since 0.10.0, and it is checked
+  against the Python gateway by the conformance suite on every push. Its
+  [known gaps](dataplane/README.md#known-gaps) still apply.
+
 ## [0.10.1] - 2026-12-11
 
 ### Fixed

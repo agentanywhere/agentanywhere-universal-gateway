@@ -70,7 +70,7 @@ jobs:
         run: npm run build
 
   dataplane:
-    # Experimental Rust data plane: unit tests, then the same scenarios against the Python
+    # Rust data plane: unit tests, then the same scenarios against the Python
     # gateway and the data plane in front of it (dataplane/conformance/run.py).
     runs-on: ubuntu-latest
     steps:
