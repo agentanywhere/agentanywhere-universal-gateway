@@ -2,8 +2,9 @@
 
 ## What is this, in one sentence?
 
-A Python reverse proxy that puts API keys, rate limits, tenant quotas, routing
-and metrics in front of MCP, A2A, AG-UI, ACP, HTTP, GraphQL and MQTT backends.
+An open-source gateway, with a Rust data plane and a Python control plane, that
+puts API keys, rate limits, tenant quotas, policies, routing and metrics in
+front of MCP, A2A, AG-UI, ACP, gRPC, HTTP, GraphQL, WebSocket and MQTT backends.
 More in [What the gateway is, and what it is not](explanation/overview.md).
 
 ## What is an AI agent gateway?
@@ -17,8 +18,8 @@ the protocol message, forwards the request and records what happened. See
 ## Which protocols does it support?
 
 MCP (HTTP transport), A2A (HTTP and Server-Sent Events), AG-UI, ACP, HTTP/REST,
-GraphQL and MQTT. The WebSocket route closes every connection and the gRPC
-bridge answers `"status": "unsupported"`. The
+GraphQL, WebSocket, gRPC (through the Rust data plane, which the Docker image
+runs by default) and MQTT publish. The
 [protocol support matrix](explanation/protocol-support.md) says what works for
 each protocol and which tests show it.
 
@@ -44,8 +45,10 @@ in as `admin` with your `ADMIN_TOKEN`. There is no default password. The
 
 ## How do I measure its performance?
 
-There are no published figures. [Test performance](how-to/performance-testing.md)
-shows how to measure your own set-up with the bundled load tester.
+[Performance compared with other gateways](explanation/benchmarks.md) has the
+published figures and the harness that produced them.
+[Test performance](how-to/performance-testing.md) shows how to measure your own
+set-up with the bundled load tester.
 
 ## Is it ready for production?
 
@@ -107,8 +110,10 @@ next to its `key_prefix`. Revocation takes effect on the next request. See
 
 ## Does it work with WebSocket or gRPC?
 
-No. Both routes exist but do not pass traffic. See the
-[protocol support matrix](explanation/protocol-support.md).
+Yes. WebSocket connections under `/ws/` are relayed with an API key check (no
+rate limit or quota yet). gRPC works through the Rust data plane, which the
+Docker image runs by default; the Python gateway on its own cannot accept gRPC
+clients. See the [protocol support matrix](explanation/protocol-support.md).
 
 ## Is the MCP support a full MCP server?
 
@@ -131,9 +136,24 @@ the call. See [Running more than one worker](explanation/design-decisions.md#run
 
 ## How fast is it?
 
-The repository publishes no benchmark, and none was run for this
-documentation. Most responses are read fully into memory before they are
-returned, and each request writes a database row.
+With an API key check and a per-key rate limit on every request, the Rust data
+plane sustained 14,293 requests a second on one core, 21,736 on two and 30,750
+on three: about twice Envoy 1.40.2 and agentgateway 1.7.0 on the same machines.
+At 1,000 requests a second its p99 latency was about 2 ms. Figures, method and
+caveats: [performance compared with other gateways](explanation/benchmarks.md).
+The Python gateway on its own, without the data plane, is much slower.
+
+## How does it compare with Envoy, Kong, agentgateway and LiteLLM?
+
+Envoy and Kong are general API gateways; agentgateway is an open-source,
+Rust-based gateway for MCP and A2A; LiteLLM is a proxy in front of LLM
+providers. AgentAnywhere Universal Gateway sits in front of agent and API
+backends with API keys, rate limits, tenant quotas, policies and an admin
+console built in. In throughput, with a key check and a per-key rate limit on
+every request, its data plane sustained about twice what Envoy and agentgateway
+did per core, more than Kong, and about a hundred times LiteLLM's proxy. See
+[performance compared with other gateways](explanation/benchmarks.md); if you
+already run Kong or Envoy, their AI or MCP plugins may be enough.
 
 ## Should I use the Alembic migrations?
 
