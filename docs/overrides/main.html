@@ -20,6 +20,11 @@
   {% set image = config.site_url ~ "img/social-card.png" %}
   {% set org = {"@type": "Organization", "@id": config.extra.org_url ~ "#org", "name": config.extra.org_name,
                 "url": config.extra.org_url, "sameAs": [config.extra.github_org]} %}
+  {# Search engine ownership checks: keep these after verification, or the sites lose it. #}
+  {% if config.extra.verification %}
+  <meta name="google-site-verification" content="{{ config.extra.verification.google }}">
+  <meta name="msvalidate.01" content="{{ config.extra.verification.bing }}">
+  {% endif %}
   {% if page and page.meta and page.meta.moved %}
   <meta name="robots" content="noindex, follow">
   {% else %}
