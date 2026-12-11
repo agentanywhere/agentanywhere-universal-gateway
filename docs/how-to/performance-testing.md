@@ -8,9 +8,10 @@ second it handles on your hardware, in a way you can repeat and compare.
 sample backend and gateway on free local ports, with a temporary database, no
 Redis and quiet logs.
 
-This project does not publish performance figures. The numbers depend on the
-machine, the database, the number of workers and what the backend does, so
-measure your own set-up.
+Your numbers depend on the machine, the database, the number of workers and
+what the backend does, so measure your own set-up. For figures against other
+gateways on fixed hardware, see
+[performance compared with other gateways](../explanation/benchmarks.md).
 
 ## Steps
 

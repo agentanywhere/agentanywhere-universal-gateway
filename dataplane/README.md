@@ -584,7 +584,8 @@ here is the reverse of everywhere else: **whatever this side cannot be sure of i
   breaker is the data plane's own.
 * **Tail latency needs dedicated cores** (see Threads). On a machine shared with the load generator and the backend,
   p95 and p99 were worse than the earlier work-stealing build at low concurrency; with pinned cores on Linux they were
-  equal or better. No comparison against other gateways has been run yet.
+  equal or better. Against other gateways, see
+  [performance compared with other gateways](../docs/explanation/benchmarks.md).
 * **The backend is not asked for a compressed answer from here.** For a caller that sends no `Accept-Encoding`, the
   Python gateway's HTTP client asks for `gzip, deflate` and decompresses what comes back; this side asks for nothing.
   The caller is given the same either way.

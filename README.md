@@ -271,9 +271,10 @@ Pick something else when it fits better:
   [agentgateway](https://agentgateway.dev/) is also open source and written in
   Rust.
 
-The gateway does not publish performance figures yet;
-[Test performance](docs/how-to/performance-testing.md) shows how to measure your
-own set-up.
+With a key check and a per-key rate limit on every request, the data plane
+sustained about twice what Envoy and agentgateway did on the same cores; see
+[performance compared with other gateways](docs/explanation/benchmarks.md), and
+[Test performance](docs/how-to/performance-testing.md) to measure your own set-up.
 
 ---
 
@@ -359,7 +360,7 @@ More questions are answered in the [FAQ](docs/faq.md).
   addresses, but the Compose file publishes port 8000 directly.
 - **Keys created by earlier builds** stay in plaintext in the database until
   they are next used.
-- It does not terminate TLS, ship Kubernetes manifests, or publish benchmarks.
+- It does not terminate TLS or ship Kubernetes manifests.
 
 Every item, with its workaround: [known limitations](docs/known-limitations.md).
 
@@ -367,8 +368,8 @@ Every item, with its workaround: [known limitations](docs/known-limitations.md).
 
 - **For** teams that run several agent or API services and want one place to
   issue keys, apply limits and watch traffic, without changing the services.
-- **Not for** anyone who needs gRPC without running the Rust data plane, role-based admin access, per-protocol rate limits or published
-  performance figures.
+- **Not for** anyone who needs gRPC without running the Rust data plane,
+  role-based admin access or per-protocol rate limits.
 
 ## Contributing, support and security
 

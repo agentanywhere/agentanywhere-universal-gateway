@@ -38,9 +38,10 @@ It is licensed under Apache-2.0. Copyright ShepHertz Technologies Pvt. Ltd.
   per-protocol limits) are not enforced yet.
 - Anyone who needs gRPC without the Rust data plane. The Python
   gateway on its own cannot accept gRPC clients.
-- Anyone who needs a high-throughput edge proxy. The gateway buffers most
-  responses in Python, writes a database row per request and has no published
-  performance figures.
+- Anyone who needs a high-throughput proxy from the Python gateway alone. It
+  buffers responses in Python and sustains a small fraction of what the Rust
+  data plane does; the Docker image runs the data plane in front of it. See
+  [performance compared with other gateways](benchmarks.md).
 
 ## What it does not do
 

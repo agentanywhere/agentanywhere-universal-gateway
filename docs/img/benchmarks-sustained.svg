@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 702" width="960" height="702" role="img" aria-labelledby="t d">
+<title id="t">Highest sustained requests per second, by gateway and core count</title>
+<desc id="d">Every gateway checks an API key and applies a per-key rate limit. 1 core: AgentAnywhere data plane 14,293, AgentAnywhere image 8,173, Envoy 1.40.2 7,107, agentgateway 1.7.0 7,107, Kong 3.9.5 3,985, nginx key check only 26,596; 2 cores: AgentAnywhere data plane 21,736, AgentAnywhere image 16,436, Envoy 1.40.2 10,054, agentgateway 1.7.0 10,054, Kong 3.9.5 3,465, nginx key check only 35,172; 3 cores: AgentAnywhere data plane 30,750, AgentAnywhere image 26,740, Envoy 1.40.2 15,290, agentgateway 1.7.0 15,290, Kong 3.9.5 10,054, nginx key check only 46,514.</desc>
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#2CC7FE"/><stop offset=".5" stop-color="#2D63F6"/><stop offset="1" stop-color="#6729F4"/></linearGradient></defs>
+<rect width="960" height="702" rx="16" fill="#0A0E14"/>
+<text x="32" y="38" font-family="ui-monospace,SF Mono,Menlo,Consolas,monospace" font-size="12" letter-spacing="2" fill="#2CC7FE">SUSTAINED REQUESTS PER SECOND · HIGHER IS BETTER</text>
+<text x="32" y="64" font-family="Cambria,Georgia,serif" font-size="22" fill="#F4F1EA">Key check and per-key rate limit on every request</text>
+<rect x="20" y="86" width="920" height="182" rx="12" fill="#14202E" stroke="#26344A"/>
+<text x="36" y="112" font-family="ui-monospace,SF Mono,Menlo,Consolas,monospace" font-size="13" letter-spacing="1.5" fill="#8B95A1">1 CORE</text>
+<line x1="554.5" x2="554.5" y1="122" y2="260" stroke="#8B95A1" stroke-dasharray="4 4"/>
+<text x="548.5" y="112" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12" fill="#8B95A1">nginx, key check only 26,596</text>
+<text x="218" y="141" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere data plane</text>
+<rect x="230" y="126" width="174.4" height="20" rx="4" fill="url(#g)"/>
+<text x="412.4" y="141" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="bold">14,293</text>
+<text x="218" y="169" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere image</text>
+<rect x="230" y="154" width="99.7" height="20" rx="4" fill="#3B82F6"/>
+<text x="337.7" y="169" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="normal">8,173</text>
+<text x="218" y="197" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Envoy 1.40.2</text>
+<rect x="230" y="182" width="86.7" height="20" rx="4" fill="#5B6B80"/>
+<text x="324.7" y="197" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">7,107</text>
+<text x="218" y="225" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">agentgateway 1.7.0</text>
+<rect x="230" y="210" width="86.7" height="20" rx="4" fill="#5B6B80"/>
+<text x="324.7" y="225" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">7,107</text>
+<text x="218" y="253" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Kong 3.9.5</text>
+<rect x="230" y="238" width="48.6" height="20" rx="4" fill="#5B6B80"/>
+<text x="286.6" y="253" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">3,985</text>
+<rect x="20" y="278" width="920" height="182" rx="12" fill="#14202E" stroke="#26344A"/>
+<text x="36" y="304" font-family="ui-monospace,SF Mono,Menlo,Consolas,monospace" font-size="13" letter-spacing="1.5" fill="#8B95A1">2 CORES</text>
+<line x1="659.1" x2="659.1" y1="314" y2="452" stroke="#8B95A1" stroke-dasharray="4 4"/>
+<text x="653.1" y="304" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12" fill="#8B95A1">nginx, key check only 35,172</text>
+<text x="218" y="333" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere data plane</text>
+<rect x="230" y="318" width="265.2" height="20" rx="4" fill="url(#g)"/>
+<text x="503.2" y="333" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="bold">21,736</text>
+<text x="218" y="361" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere image</text>
+<rect x="230" y="346" width="200.5" height="20" rx="4" fill="#3B82F6"/>
+<text x="438.5" y="361" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="normal">16,436</text>
+<text x="218" y="389" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Envoy 1.40.2</text>
+<rect x="230" y="374" width="122.7" height="20" rx="4" fill="#5B6B80"/>
+<text x="360.7" y="389" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">10,054</text>
+<text x="218" y="417" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">agentgateway 1.7.0</text>
+<rect x="230" y="402" width="122.7" height="20" rx="4" fill="#5B6B80"/>
+<text x="360.7" y="417" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">10,054</text>
+<text x="218" y="445" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Kong 3.9.5</text>
+<rect x="230" y="430" width="42.3" height="20" rx="4" fill="#5B6B80"/>
+<line x1="272.3" x2="309.1" y1="440.0" y2="440.0" stroke="#5B6B80" stroke-width="2"/><line x1="309.1" x2="309.1" y1="434" y2="446" stroke="#5B6B80" stroke-width="2"/>
+<text x="317.1" y="445" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">3,465 – 6,482 *</text>
+<rect x="20" y="470" width="920" height="182" rx="12" fill="#14202E" stroke="#26344A"/>
+<text x="36" y="496" font-family="ui-monospace,SF Mono,Menlo,Consolas,monospace" font-size="13" letter-spacing="1.5" fill="#8B95A1">3 CORES</text>
+<line x1="797.5" x2="797.5" y1="506" y2="644" stroke="#8B95A1" stroke-dasharray="4 4"/>
+<text x="791.5" y="496" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12" fill="#8B95A1">nginx, key check only 46,514</text>
+<text x="218" y="525" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere data plane</text>
+<rect x="230" y="510" width="375.1" height="20" rx="4" fill="url(#g)"/>
+<text x="613.1" y="525" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="bold">30,750</text>
+<text x="218" y="553" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#F4F1EA">AgentAnywhere image</text>
+<rect x="230" y="538" width="326.2" height="20" rx="4" fill="#3B82F6"/>
+<text x="564.2" y="553" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#F4F1EA" font-weight="normal">26,740</text>
+<text x="218" y="581" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Envoy 1.40.2</text>
+<rect x="230" y="566" width="186.5" height="20" rx="4" fill="#5B6B80"/>
+<text x="424.5" y="581" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">15,290</text>
+<text x="218" y="609" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">agentgateway 1.7.0</text>
+<rect x="230" y="594" width="186.5" height="20" rx="4" fill="#5B6B80"/>
+<text x="424.5" y="609" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">15,290</text>
+<text x="218" y="637" text-anchor="end" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="14" fill="#B8C0CA">Kong 3.9.5</text>
+<rect x="230" y="622" width="122.7" height="20" rx="4" fill="#5B6B80"/>
+<text x="360.7" y="637" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="13" fill="#B8C0CA" font-weight="normal">10,054</text>
+<text x="32" y="684" font-family="Calibri,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12" fill="#8B95A1">Azure F4s_v2, pinned cores, open-loop load. Sustained: ≤0.1% errors, ≥97% answered, p99 ≤100 ms. * Kong, 2 cores: three runs.</text>
+</svg>

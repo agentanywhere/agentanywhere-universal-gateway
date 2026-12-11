@@ -106,6 +106,7 @@ nav:
       - "What the gateway is": explanation/overview.md
       - "Architecture": explanation/architecture.md
       - "Protocol support": explanation/protocol-support.md
+      - "Performance compared with other gateways": explanation/benchmarks.md
       - "Adapters": explanation/adapters.md
       - "Security model": explanation/security-model.md
       - "Design decisions": explanation/design-decisions.md
