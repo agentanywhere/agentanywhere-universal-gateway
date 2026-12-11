@@ -1,4 +1,4 @@
-//! AgentAnywhere data plane (experimental): see DESIGN.md.
+//! AgentAnywhere data plane: see DESIGN.md.
 //!
 //! dataplane --listen 127.0.0.1:8000 --control http://127.0.0.1:8001 \
 //!           --backend http://127.0.0.1:9100 --control-token <DATAPLANE_TOKEN>

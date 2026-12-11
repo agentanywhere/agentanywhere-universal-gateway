@@ -1,11 +1,12 @@
-# AgentAnywhere data plane (experimental)
+# AgentAnywhere data plane
 
 A Rust proxy that sits in front of the Python gateway and handles the hot path itself: it authenticates API keys
 (sent in the key header or as `Authorization: Bearer`), refuses requests without a working one, applies per-key rate limits, path scopes, IP rules, governance policies and tenant quotas, and forwards plain HTTP,
 MCP, A2A, AG-UI and ACP requests, each to its own backend, streaming bodies and event streams in both directions.
 Everything else is handed to the Python gateway unchanged. Design, goals and phases: [DESIGN.md](DESIGN.md).
 
-**Status: phases 1 and 2 in part, not for production.** The limits below are real; read them before using it.
+**Status:** runs by default in front of the Python gateway in the Docker image since 0.10. What it does not do yet, and where it
+answers differently from the Python gateway, is under [Known gaps](#known-gaps); read it before you rely on it.
 
 ## Build and run
 
@@ -529,7 +530,7 @@ here is the reverse of everywhere else: **whatever this side cannot be sure of i
 | A preflight header given twice, an `Origin` given twice, `OPTIONS` to an agent or to one of the gateway's own paths | Python |
 | `/health/detailed`, `/metrics`, `/oauth2`, `/admin` and the console | Python |
 
-## Known gaps (why this is not production-ready)
+## Known gaps
 
 * **A WebSocket relayed here is a tunnel, not two conversations.** The Python gateway ends the caller's WebSocket and
   opens its own to the backend, so it answers pings itself, sends the backend a keep-alive ping every 20 seconds, and
