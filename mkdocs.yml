@@ -43,6 +43,10 @@ theme:
     - toc.follow
 
 extra:
+  # Ownership checks for Google Search Console and Bing Webmaster Tools. Keep them.
+  verification:
+    google: CRHkCbpKBP4puMa1llzrFDoXpgGfh23DFjoFHuMmXsc
+    bing: B1B55174E9B5ED82E6F1CC712C905920
   short_name: AgentAnywhere Gateway
   home_title: "AgentAnywhere Universal Gateway: open-source AI agent and API gateway with a Rust data plane"
   version: "0.10.1"
