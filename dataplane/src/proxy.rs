@@ -620,10 +620,13 @@ fn decoded(raw: &str) -> Option<Cow<'_, str>> {
     (!text.chars().any(|c| c.is_ascii_control() || c == '?' || c == '#')).then_some(Cow::Owned(text))
 }
 
-/// The path a backend is asked for, given the whole path the Python gateway hands its HTTP
-/// client (the backend's own prefix, then the request's decoded path). That client drops `.` and
-/// `..` segments, then escapes what a path may not hold; a `%` is never escaped.
-fn sent_path(full: &str) -> String {
+/// The path a backend is asked for, given the backend's own prefix (written as configured) and the
+/// request's decoded path, as the Python gateway writes them (`backend_path`): a `%` in the decoded
+/// path is a percent sign and is written `%25`, or the backend would decode the path a second time.
+/// Its HTTP client then drops `.` and `..` segments and escapes what a path may not hold; a `%`
+/// left in the prefix is not escaped again.
+fn sent_path(prefix: &str, path: &str) -> String {
+    let full = format!("{prefix}{}", path.replace('%', "%25"));
     let mut kept: Vec<&str> = Vec::new();
     for part in full.split('/') {
         match part {
@@ -672,7 +675,7 @@ pub fn judge_paths() -> Result<(), String> {
         let case: Case = serde_json::from_str(&line).map_err(|e| format!("case is not valid: {e}"))?;
         let said = match decoded(&case.path) {
             Some(path) => {
-                let sent = sent_path(&format!("{}{path}", case.prefix));
+                let sent = sent_path(&case.prefix, &path);
                 match sent.parse::<hyper::http::uri::PathAndQuery>() {
                     Ok(_) => serde_json::json!({"decoded": path, "sent": sent}),
                     Err(_) => serde_json::Value::Null,
@@ -1264,7 +1267,7 @@ fn decide<'a, B>(snap: &'a Snapshot, peer: SocketAddr, req: &Request<B>, now: u6
     let backend = own.and_then(|v| snap.api_versions.backends.get(v)).map(|b| &**b).or(backend);
     let asked = rewritten.as_deref().unwrap_or(asked);
     // What the backend is asked for must be something this side's HTTP client will send.
-    if !plain_path(asked) && sent_path(asked).parse::<hyper::http::uri::PathAndQuery>().is_err() {
+    if !plain_path(asked) && sent_path("", asked).parse::<hyper::http::uri::PathAndQuery>().is_err() {
         return PYTHON;
     }
     Decision::Native(Native { protocol, backend, entry, route, version, told, ip, method, html, shaping, rewritten })
@@ -1949,7 +1952,7 @@ fn agent_call<'a, B>(snap: &'a Snapshot, peer: SocketAddr, req: &Request<B>, aft
     let upstream_path = stripped.unwrap_or(&upstream_path);
     let ip = govern::client_ip(peer, headers, &snap.trusted_proxies)?;
     let asked = format!("{}{upstream_path}", backend.upstream.prefix);
-    let asked = if plain_path(&asked) { asked } else { sent_path(&asked) };
+    let asked = if plain_path(&asked) { asked } else { sent_path(&backend.upstream.prefix, upstream_path) };
     // The query is read into a dictionary and written again, as on the way to any backend.
     let target = match uri.query() {
         Some(query) if query_survives(query) => format!("{asked}?{query}"),
@@ -3049,7 +3052,7 @@ pub async fn handle(w: Arc<Worker>, peer: SocketAddr, mut req: Request<Incoming>
                     };
                     // Asked for as it came when nothing about it changes on the way.
                     let untouched = backend.upstream.prefix.is_empty() && asked == uri.path() && plain_path(asked);
-                    let wire = (!untouched && !grpc).then(|| sent_path(&format!("{}{asked}", backend.upstream.prefix)));
+                    let wire = (!untouched && !grpc).then(|| sent_path(&backend.upstream.prefix, asked));
                     let native = Sent {
                         trace: &t,
                         version: n.told,
@@ -3518,18 +3521,22 @@ mod tests {
             ("/api/a^b\"c<d>e", "/api/a^b%22c%3Cd%3Ee"),
             ("/api/x{y}`z", "/api/x%7By%7D%60z"),
             ("/api/it's;[1]@:x", "/api/it's;[1]@:x"),
-            // A `%` is never escaped, whether or not it starts an escape.
-            ("/api/%41", "/api/%41"),
-            ("/api/100%", "/api/100%"),
-            ("/api/a b%20c", "/api/a%20b%20c"),
+            // A `%` in the decoded path is a percent sign, whether or not it starts an escape.
+            ("/api/%41", "/api/%2541"),
+            ("/api/100%", "/api/100%25"),
+            ("/api/a b%20c", "/api/a%20b%2520c"),
+            ("/api/%2e%2e/admin", "/api/%252e%252e/admin"),
             ("/api/a/../b", "/api/b"),
             ("/api/./a/.", "/api/a"),
             ("/base/../../x", "/x"),
             ("/..", "/"),
             ("/a/...", "/a/..."),
         ] {
-            assert_eq!(sent_path(whole), sent, "{whole}");
+            assert_eq!(sent_path("", whole), sent, "{whole}");
         }
+        // The backend's own prefix is written as configured: a `%` in it is not escaped again.
+        assert_eq!(sent_path("/x%20y/p%zz", "/a%2e b"), "/x%20y/p%zz/a%252e%20b");
+        assert_eq!(sent_path("/base", "/%2e%2e/admin"), "/base/%252e%252e/admin");
         assert!(plain_path("/api/users/7") && !plain_path("/api/a b") && !plain_path("/api/./a") && !plain_path("/api/.hidden"));
     }
 
@@ -4836,7 +4843,8 @@ mod tests {
         // An escaped path is read decoded, slug and all, and the agent is asked for it as the
         // Python gateway's HTTP client writes a path.
         for (uri, asked) in [("/agents/hiring/a%20b", "/a%20b"), ("/agents/hirin%67/a", "/a"), ("/agents/hiring%2Fa", "/a"), ("/agents/hiring/a%2Fb", "/a/b"),
-                             ("/agents/hiring/caf%C3%A9", "/caf%C3%A9"), ("/agents/hiring/a%25b", "/a%b"), ("/agents/hiring/a%2541", "/a%41"),
+                             ("/agents/hiring/caf%C3%A9", "/caf%C3%A9"), ("/agents/hiring/a%25b", "/a%25b"), ("/agents/hiring/a%2541", "/a%2541"),
+                             ("/agents/hiring/%252e%252e/b", "/%252e%252e/b"), ("/agents/based/%252e%252e/b", "/base/%252e%252e/b"),
                              ("/agents/hiring/%7Ea%22", "/~a%22"), ("/agents/hiring/a/%2E%2E/b", "/b"), ("/agents/based/x%2F..%2Fy?q=a+b", "/base/y?q=a+b")] {
             assert_eq!(sent(uri).as_deref(), Some(&*format!("10.0.0.1{}:8001{asked}", if uri.contains("based") { 1 } else { 0 })), "{uri}");
         }

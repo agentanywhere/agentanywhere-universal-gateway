@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 from app.config import get_settings
 from app.models import ProtocolType, RouteConfig
 from app.transformers import transformation_manager
+from app.url_paths import backend_path
 from app.versioning import version_manager
 from app.webhooks import webhook_manager, WebhookEventType
 import httpx
@@ -375,7 +376,8 @@ class Router:
         except Exception:
             pass
 
-        url = f"{backend_url.rstrip('/')}{target_path}"
+        # ``target_path`` is decoded text; a ``%`` in it is a percent sign, not an escape.
+        url = f"{backend_url.rstrip('/')}{backend_path(target_path)}"
 
         content: Optional[bytes] = None
         json_payload: Optional[Any] = None
