@@ -9,6 +9,7 @@ import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -787,6 +788,57 @@ def test_breaks_out_of_the_path_names_only_those_characters():
 
     assert not any(_breaks_out_of_the_path(p) for p in ("/a b/caf\u00e9/%41", "/a=b&c;d", "/"))
     assert all(_breaks_out_of_the_path(p) for p in ("/a?b", "/a#", "/a\tb", "/a\x00", "/a\x7f"))
+
+
+# ------------------------------------------------- an escaped % in a path
+def _decoded_once(asgi):
+    """The app with the path as uvicorn hands it over: the path as sent, decoded once.
+
+    Starlette's TestClient decodes a path httpx has already decoded, so a ``%25`` sent through it
+    would reach the gateway as an escape, not as the percent sign uvicorn makes of it.
+    """
+    async def served(scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope = {**scope, "path": unquote(scope["raw_path"].decode("ascii"))}
+        await asgi(scope, receive, send)
+
+    return served
+
+
+@pytest.fixture
+def sent_as_served(gwdb):
+    return TestClient(_decoded_once(app), raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize("path, sent", [
+    ("/mcp/%252e%252e/admin", "/mcp/%252e%252e/admin"),
+    ("/mcp/x/%252E%252E%252Fadmin", "/mcp/x/%252E%252E%252Fadmin"),
+    ("/mcp/a%2541", "/mcp/a%2541"),
+    ("/mcp/100%25", "/mcp/100%25"),
+    ("/mcp/caf%C3%A9%2520", "/mcp/caf%C3%A9%2520"),
+])
+def test_an_escaped_percent_reaches_the_backend_as_a_percent_sign(sent_as_served, asked, H, path, sent):
+    """The gateway reads the path decoded once. A ``%`` it then holds is a percent sign, and it is
+    sent as one (``%25``): sent bare, it is decoded a second time on the way, and a
+    ``%252e%252e`` the gateway read as ``%2e%2e`` would reach the backend as ``..``."""
+    assert sent_as_served.get(path, headers=H).status_code == 200
+    assert asked == [sent]
+
+
+def test_an_escaped_percent_reaches_an_agent_as_a_percent_sign(sent_as_served, asked, monkeypatch):
+    monkeypatch.setattr(main, "agent_edge_config", AgentEdgeConfig({"demo": "http://10.0.0.5:9000/base"}))
+    assert sent_as_served.get("/agents/demo/%252e%252e/admin").status_code == 200
+    assert asked == ["/base/%252e%252e/admin"]
+
+
+def test_backend_path_escapes_a_percent_sign_and_what_httpx_would():
+    from app.routing import backend_path
+
+    assert backend_path("/a/%2e%2e/b") == "/a/%252e%252e/b"
+    assert backend_path("/a b/caf\u00e9/100%") == "/a%20b/caf%C3%A9/100%25"
+    # What httpx keeps as written is kept, so nothing else about the path changes.
+    assert backend_path("/api/it's;[1]@:x|^\\!$&()*+,=~-._") == "/api/it's;[1]@:x|^\\!$&()*+,=~-._"
+    assert backend_path('/x{y}`z"<>') == "/x%7By%7D%60z%22%3C%3E"
 
 
 # ------------------------------------------------- a body sent without its length

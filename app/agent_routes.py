@@ -19,6 +19,8 @@ import json
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
+from app.url_paths import backend_path
+
 _AGENTS_PREFIX = "/agents/"
 
 
@@ -34,7 +36,7 @@ class AgentRoute:
 
     @property
     def upstream_url(self) -> str:
-        return f"{self.upstream_base}{self.upstream_path}"
+        return f"{self.upstream_base}{backend_path(self.upstream_path)}"
 
     @property
     def upstream_ws_base(self) -> str:
@@ -48,7 +50,7 @@ class AgentRoute:
 
     def ws_upstream_uri(self, query: str = "") -> str:
         """Full upstream WebSocket URI (prefix-stripped path + optional query)."""
-        uri = f"{self.upstream_ws_base}{self.upstream_path}"
+        uri = f"{self.upstream_ws_base}{backend_path(self.upstream_path)}"
         return f"{uri}?{query}" if query else uri
 
 

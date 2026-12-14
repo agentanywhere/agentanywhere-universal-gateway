@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against the Python gateway by the conformance suite on every push. Its
   [known gaps](dataplane/README.md#known-gaps) still apply.
 
+### Fixed
+
+- A `%` in a request path, once the path is decoded, reaches the backend as a
+  percent sign (`%25`), in the Python gateway and the data plane alike. It
+  was sent bare, so the path was decoded a second time on the way: a caller's
+  `/mcp/%252e%252e/admin`, read and checked as `/mcp/%2e%2e/admin`, reached
+  the backend as `/admin`, and an agent under a base path could be asked for
+  a path outside it. WebSocket backends and agents are sent the path the
+  same way.
+
 ## [0.10.1] - 2026-12-11
 
 ### Fixed

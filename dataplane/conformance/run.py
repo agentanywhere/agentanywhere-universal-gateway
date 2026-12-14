@@ -1046,9 +1046,12 @@ def main() -> int:
                 ("lower-case escapes", "GET", "/mcp/caf%c3%a9", None, "/mcp/caf%C3%A9"),
                 ("an escaped slash", "GET", "/mcp/a%2Fb", None, "/mcp/a/b"),
                 ("an escaped letter", "GET", "/mcp/%61bc", None, "/mcp/abc"),
-                ("a percent sign", "GET", "/mcp/discount/100%25", None, "/mcp/discount/100%"),
-                ("an escape of an escape", "GET", "/mcp/x%2520y", None, "/mcp/x%20y"),
-                ("a % that starts no escape", "GET", "/mcp/50%/off", None, "/mcp/50%/off"),
+                # A `%` read in the path is a percent sign, and the backend is sent one: sent bare, the
+                # backend would decode the path a second time.
+                ("a percent sign", "GET", "/mcp/discount/100%25", None, "/mcp/discount/100%25"),
+                ("an escape of an escape", "GET", "/mcp/x%2520y", None, "/mcp/x%2520y"),
+                ("a % that starts no escape", "GET", "/mcp/50%/off", None, "/mcp/50%25/off"),
+                ("escaped escapes of dot segments", "GET", "/mcp/a/%252E%252E/b", None, "/mcp/a/%252E%252E/b"),
                 ("characters a path may hold unescaped", "GET", "/mcp/it's;[1]@:x,(y)*+=&$!", None, "/mcp/it's;[1]@:x,(y)*+=&$!"),
                 ("characters escaped on the way", "GET", "/mcp/a%7Cb%5Ec%22d%3Ce%3E", None, "/mcp/a|b^c%22d%3Ce%3E"),
                 ("with a body", "POST", "/mcp/notes/my%20note", {"jsonrpc": "2.0", "id": 1, "method": "ping"}, "/mcp/notes/my%20note"),
@@ -1512,7 +1515,8 @@ def main() -> int:
             # An escaped path is read decoded and written again, as on the way to any backend.
             for what, path, asked in (("a space", "/agents/echo/a%20b", "/a%20b"), ("in the slug", "/agents/ech%6F/x", "/x"),
                                       ("a slash", "/agents/echo/a%2Fb", "/a/b"), ("beyond ASCII", "/agents/echo/caf%C3%A9?q=1", "/caf%C3%A9"),
-                                      ("a percent sign", "/agents/echo/a%25b", "/a%b"), ("an escape of an escape", "/agents/echo/a%2541", "/a%41"),
+                                      ("a percent sign", "/agents/echo/a%25b", "/a%25b"), ("an escape of an escape", "/agents/echo/a%2541", "/a%2541"),
+                                      ("escaped escapes of dot segments", "/agents/based/%252e%252e/a", "/base/%252e%252e/a"),
                                       ("what need not be escaped", "/agents/echo/%7Ea", "/~a"), ("under a base path", "/agents/based/a%20b", "/base/a%20b")):
                 agent_same(f"an escaped path: {what}", "GET", path, want=lambda r, asked=asked: r.json()["path"] == asked)
             agent_same("an escaped slug that is not registered", "GET", "/agents/nobod%79/a", by="python", sees=False)

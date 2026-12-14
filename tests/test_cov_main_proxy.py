@@ -943,6 +943,8 @@ def test_ws_backend_uri_and_close_codes():
     assert uri("ws://b:1", "chat", "") == "ws://b:1/chat"
     assert uri("wss://b/x/", "a/b", "api_key=k") == "wss://b/x/a/b"
     assert uri("ws://b", "c", "a=1&api_key=k&b=2&api_keys=3&=x") == "ws://b/c?a=1&b=2&api_keys=3&=x"
+    # A decoded path's `%` is a percent sign, and the path is ASCII, so the client does not escape it again.
+    assert uri("ws://b", "%2e%2e/caf\u00e9 x", "") == "ws://b/%252e%252e/caf%C3%A9%20x"
     assert [main._close_code_to_pass_on(c) for c in (None, 1000, 1001, 1005, 1006, 1015, 3000, 4999, 5000, 7)] == \
         [1000, 1000, 1001, 1000, 1011, 1011, 3000, 4999, 1011, 1011]
     assert main.websocket_backend_is_a_websocket("wss://b") and not main.websocket_backend_is_a_websocket("https://b")

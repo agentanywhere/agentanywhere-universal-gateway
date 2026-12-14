@@ -41,6 +41,7 @@ from app.middleware.auth import INVALID_KEY_MESSAGE, MISSING_KEY_MESSAGE, missin
 # DATAPLANE_TOKEN is configured; the data plane removes it before answering the client.
 DATAPLANE_AUTH_HEADER = "X-Dataplane-Auth"
 from app.routing import Router, repeated_headers, repeated_query
+from app.url_paths import backend_path
 from app.logging_config import (
     setup_logging,
     bind_request_context,
@@ -1752,7 +1753,7 @@ def websocket_backend_uri(backend_url: str, path: str, query: str) -> str:
     """Where a ``/ws/<path>`` connection goes: the backend, the rest of the path, and the query
     without the gateway's own ``api_key``, which is not the backend's to see."""
     kept = "&".join(p for p in (query or "").split("&") if p and p.split("=", 1)[0] != "api_key")
-    uri = f"{backend_url.rstrip('/')}/{path}"
+    uri = f"{backend_url.rstrip('/')}/{backend_path(path)}"
     return f"{uri}?{kept}" if kept else uri
 
 

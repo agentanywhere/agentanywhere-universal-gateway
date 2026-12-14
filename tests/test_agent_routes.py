@@ -125,6 +125,11 @@ def test_ws_upstream_uri_https_to_wss():
     assert route.ws_upstream_uri() == "wss://host.example:443/socket"
 
 
+def test_ws_upstream_uri_sends_a_percent_sign_as_one():
+    route = _cfg().resolve("/agents/search-agent/ws/%2e%2e/caf\u00e9")
+    assert route.ws_upstream_uri("t=1") == "ws://10.0.0.10:8005/ws/%252e%252e/caf%C3%A9?t=1"
+
+
 # --------------------------------------------------------------------------
 # from_settings parsing (JSON env strings)
 # --------------------------------------------------------------------------
