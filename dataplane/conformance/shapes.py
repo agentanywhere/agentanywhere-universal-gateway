@@ -36,7 +36,7 @@ from datetime import datetime
 from types import SimpleNamespace
 import json
 import random
-from urllib.parse import unquote_to_bytes
+from urllib.parse import unquote, unquote_to_bytes
 import signal
 import subprocess
 import sys
@@ -297,7 +297,8 @@ def python_says(rules, case):
     url, headers, query, content, json_payload, backend, protocol, _ = router._prepare_upstream_parts(
         method, case["path"], held, query, came, None, repeated_query(asked), repeated_headers(came_with))
     assert protocol.value == case["protocol"], (protocol, case["path"])
-    path = url[len(backend.rstrip("/")):]
+    # The path the rules made, as text: the URL holds it written as a URL's path (app/url_paths.py).
+    path = unquote(url[len(backend.rstrip("/")):])
     # The trace is the gateway's own, new for each request.
     headers = [(name, "<trace>" if name == "traceparent" else value) for name, value in (headers.items() if isinstance(headers, dict) else headers)]
     # Sent by the gateway's own client, which merges its defaults in. Two of them are left out of

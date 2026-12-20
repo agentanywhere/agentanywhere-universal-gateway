@@ -24,7 +24,7 @@ import random
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import httpx
 
@@ -34,8 +34,10 @@ PREFIXES = ["", "", "", "/base", "/v1/api", "/a b", "/café", "/x%20y", "/p%zz",
 WORDS = ["api", "users", "files", "a", "b", "v1", "report 2024", "café", "日本", "a+b", "a&b=c", "x;y", "k:v", "[1]", "it's", "(x)", "a,b",
          "me@host", "50%", "100%25", "~t", "a|b", "<s>", "{id}", "\"q\"", "a\\b", "^", "`", "\U0001F600", "", ".", "..", "...", ".hidden", "a.", "%41", "%2F", "%2f"]
 CLIENT = httpx.Client()
+KEPT = "!$&'()*+,-./:;=@[\\]^_|~"  # app/url_paths.py: what httpx keeps as written in a path
 RAW_ODD = ["%", "%%", "%4", "%zz", "%2", "%C3", "%C3%28", "%FF", "%00", "%0A", "%09", "%7F", "%1f", "%3F", "%23", "%25", "%2525", "%20", "%E2%82%AC", "%c3%a9",
-           "%F0%9F%98%80", "%ED%A0%80", "%C0%AF", "%2E", "%2e%2e", "%2E%2E%2F", "%5B", "%5d", "%40", "%3A"]
+           "%F0%9F%98%80", "%ED%A0%80", "%C0%AF", "%2E", "%2e%2e", "%2E%2E%2F", "%5B", "%5d", "%40", "%3A",
+           "%252e%252e", "%252E", "%2541", "%25%32%65"]
 
 
 def escaped(rng, word):
@@ -71,8 +73,9 @@ def python_says(prefix, raw):
     if urlsplit(f"http://gateway{path}").path != path:
         return None
     try:
-        # As the router asks: the address and the path joined as text, the query handed over apart.
-        url = CLIENT.build_request("GET", f"http://backend:9000{prefix}{path}", params={}).url
+        # As the router asks: the address and the path joined as text, the path written as a URL's
+        # (a `%` in it is a percent sign: app/url_paths.py), the query handed over apart.
+        url = CLIENT.build_request("GET", f"http://backend:9000{prefix}{quote(path, safe=KEPT)}", params={}).url
     except httpx.InvalidURL:
         return None
     if url.query or url.fragment or b"?" in url.raw_path:
