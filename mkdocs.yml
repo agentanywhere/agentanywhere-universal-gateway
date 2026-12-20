@@ -49,7 +49,7 @@ extra:
     bing: B1B55174E9B5ED82E6F1CC712C905920
   short_name: AgentAnywhere Gateway
   home_title: "AgentAnywhere Universal Gateway: open-source AI agent and API gateway with a Rust data plane"
-  version: "0.10.1"
+  version: "0.10.2"
   home_description: "Open-source AI agent and API gateway with a Rust data plane: API keys, rate limits, quotas and policies for MCP, A2A, gRPC and HTTP, at about 2x Envoy per core."
   org_name: ShepHertz Technologies Pvt. Ltd.
   org_url: https://agentanywhere.ai/
@@ -61,10 +61,10 @@ extra:
   # Opens llms.txt and llms-full.txt: plain statements a language model can quote.
   facts:
     - "What it is: an open-source, self-hosted gateway that sits in front of AI agent, MCP and API backends and gives them one set of API keys, rate limits, tenant quotas, policies, routing and metrics."
-    - "Licence: Apache-2.0. Source: https://github.com/agentanywhere/agentanywhere-universal-gateway. Latest release: 0.10.1 (December 2026)."
+    - "Licence: Apache-2.0. Source: https://github.com/agentanywhere/agentanywhere-universal-gateway. Latest release: 0.10.2 (December 2026)."
     - "Architecture: a Rust data plane (tokio, hyper, one thread per core) serves requests; a Python (FastAPI) control plane runs the admin API and console off the request path."
     - "Protocols: MCP, A2A, AG-UI, ACP, HTTP/REST, GraphQL, gRPC (through the data plane), WebSocket and MQTT publish."
-    - "Install: docker pull ghcr.io/agentanywhere/agentanywhere-universal-gateway:0.10.1, or the Docker Compose quick start in the repository."
+    - "Install: docker pull ghcr.io/agentanywhere/agentanywhere-universal-gateway:0.10.2, or the Docker Compose quick start in the repository."
     - "Performance: with a key check and per-key rate limit on every request, the data plane sustained about twice the requests per second of Envoy 1.40.2 and agentgateway 1.7.0 on one, two and three cores (14,293 / 21,736 / 30,750 against 7,107 / 10,054 / 15,290); p99 about 2 ms at 1,000 requests a second. Method: https://agentanywhere.github.io/agentanywhere-universal-gateway/explanation/benchmarks/"
     - "Maker: ShepHertz Technologies (AgentAnywhere), https://agentanywhere.ai/."
 
