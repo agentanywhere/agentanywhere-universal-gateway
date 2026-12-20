@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-20
+
 ### Changed
 
 - The Rust data plane is no longer labelled experimental. The Docker image has run
@@ -402,7 +404,8 @@ See [docs/known-limitations.md](docs/known-limitations.md) for the full list.
   chooses. `nginx/nginx.conf` now overwrites the header with `$remote_addr`.
 
 
-[Unreleased]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/agentanywhere/agentanywhere-universal-gateway/compare/v0.9.0...v0.9.1
